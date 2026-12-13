@@ -6,6 +6,7 @@ import (
 	"github.com/govdbot/govd/internal/extractors/ninegag"
 	"github.com/govdbot/govd/internal/extractors/pinterest"
 	"github.com/govdbot/govd/internal/extractors/reddit"
+	"github.com/govdbot/govd/internal/extractors/sites"
 	"github.com/govdbot/govd/internal/extractors/soundcloud"
 	"github.com/govdbot/govd/internal/extractors/threads"
 	"github.com/govdbot/govd/internal/extractors/tiktok"
@@ -14,7 +15,7 @@ import (
 	"github.com/govdbot/govd/internal/models"
 )
 
-var Extractors = []*models.Extractor{
+var Extractors = append([]*models.Extractor{
 	facebook.ShareExtractor,
 	facebook.Extractor,
 	tiktok.Extractor,
@@ -33,4 +34,4 @@ var Extractors = []*models.Extractor{
 	reddit.Extractor,
 	reddit.ShortExtractor,
 	threads.Extractor,
-}
+}, sites.Extractors...)

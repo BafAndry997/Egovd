@@ -177,3 +177,39 @@ other = "benvenuto {{.Name}} in govd, un bot telegram open-source per scaricare 
 [SupportedExtractorsMessage]
 hash = "sha1-c16d18ef8e24a2d2df3d011dbac5282bbd8783ca"
 other = "elenco degli estrattori supportati dal bot"
+
+[YoutubeAudioButton]
+other = "solo audio"
+
+[YoutubeCancelButton]
+other = "annulla"
+
+[YoutubeAskOption]
+other = "chiedi ogni volta"
+
+[YoutubeQualityButton]
+other = "qualità youtube"
+
+[YoutubeQualitySettingsMessage]
+other = "scegli la qualità per i video di youtube. con una qualità fissa vengono scaricati subito, senza chiedere; se un video non ce l'ha, si usa quella più vicina sotto"
+
+[ProgressDownloadMessage]
+other = "scarico…"
+
+[ProgressConvertMessage]
+other = "converto…"
+
+[ProgressUploadMessage]
+other = "invio…"
+
+[ErrorInvalidTrim]
+other = "intervallo non valido: scrivilo subito dopo il link, così: 1:20-1:45, entro la durata del video"
+
+[YoutubeNotYourChoice]
+other = "solo chi ha mandato il link può scegliere"
+
+[YoutubeQualityMessage]
+other = "scegli la qualità del download"
+
+[YoutubeQualityLegend]
+other = "{{.Video}} video: si guarda nella chat\n{{.File}} file: qualità originale, da scaricare"

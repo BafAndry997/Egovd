@@ -19,6 +19,8 @@ Simply send a link to the bot and let EGOVD handle the rest: content detection, 
 
 * 📥 Download videos, images, audio, and other media
 * 🌐 Support for a wide range of websites and extractors
+* ✂️ Get just a piece of a video: write the range right after the link, like `https://youtu.be/… 1:20-1:45`
+* 📺 Pick the YouTube quality each time, or set one per chat in `/settings`
 * ⚡ Fast performance with minimal resource usage
 * 🧠 Approximately **80 MB of RAM usage**
 * 💾 Lightweight installation requiring around **150 MB of disk space**
@@ -46,7 +48,7 @@ Some sites hand back incomplete data to anonymous requests. Instagram, for one, 
 
 To authenticate an extractor, export that site's cookies in Netscape format (any "cookies.txt" browser extension does it) and save them as `private/cookies/<extractor_id>.txt` — for example `private/cookies/instagram.txt`. The folder is gitignored and already mounted into the container.
 
-Cookies are parsed once and kept in memory, so **restart the container after replacing a file**. They are only ever sent to the domain they declare, so a session is never passed on to the third-party services an extractor may fall back to. 🛡️
+Cookies are read again whenever the file changes, no restart needed. They are only ever sent to the domain they declare, so a session is never passed on to the third-party services an extractor may fall back to. 🛡️
 
 > [!WARNING]
 > Downloading automatically through a logged-in account can be read as unusual activity and get it checkpointed or suspended. Use a secondary account.

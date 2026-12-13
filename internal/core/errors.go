@@ -113,10 +113,15 @@ func sendErrorMessage(
 	case ctx.Message != nil:
 		ctx.EffectiveMessage.Reply(b, message, nil)
 	case ctx.CallbackQuery != nil:
-		ctx.CallbackQuery.Answer(b, &gotgbot.AnswerCallbackQueryOpts{
+		_, err := ctx.CallbackQuery.Answer(b, &gotgbot.AnswerCallbackQueryOpts{
 			Text:      message,
 			ShowAlert: true,
 		})
+		// a query can only be answered once: handlers that answer
+		// right away (long downloads) get the error in the message
+		if err != nil && ctx.EffectiveMessage != nil {
+			ctx.EffectiveMessage.EditText(b, message, nil)
+		}
 	case ctx.InlineQuery != nil:
 		ctx.InlineQuery.Answer(b, nil,
 			&gotgbot.AnswerInlineQueryOpts{

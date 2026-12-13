@@ -45,6 +45,16 @@ func SendFormats(
 		}
 	case ctx.CallbackQuery != nil:
 		chatID = ctx.CallbackQuery.Message.GetChat().Id
+		// a menu (e.g. youtube quality) replying to the link:
+		// the media goes in reply to the link itself
+		if link := linkMessage(ctx); link != nil {
+			messageOptions = &gotgbot.SendMediaGroupOpts{
+				ReplyParameters: &gotgbot.ReplyParameters{
+					MessageId:                link.MessageId,
+					AllowSendingWithoutReply: true,
+				},
+			}
+		}
 	case ctx.InlineQuery != nil:
 		chatID = ctx.InlineQuery.From.Id
 	case ctx.ChosenInlineResult != nil:
@@ -103,10 +113,10 @@ func SendFormats(
 		return nil, fmt.Errorf("no messages sent")
 	}
 
-	if extractorCtx.Chat.DeleteLinks && ctx.Message != nil {
+	if link := linkMessage(ctx); extractorCtx.Chat.DeleteLinks && link != nil {
 		go func(m *gotgbot.Message) {
 			m.Delete(bot, nil)
-		}(ctx.EffectiveMessage)
+		}(link)
 	}
 
 	if !options.IsStored && config.Env.Caching {
@@ -121,6 +131,18 @@ func SendFormats(
 		}
 	}
 	return sentMessages, nil
+}
+
+// the user's message holding the link: the message itself, or the one
+// a bot menu replies to when the download starts from a button
+func linkMessage(ctx *ext.Context) *gotgbot.Message {
+	switch {
+	case ctx.Message != nil:
+		return ctx.EffectiveMessage
+	case ctx.CallbackQuery != nil && ctx.EffectiveMessage != nil:
+		return ctx.EffectiveMessage.ReplyToMessage
+	}
+	return nil
 }
 
 func SendInlineFormats(

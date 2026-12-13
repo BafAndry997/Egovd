@@ -1,6 +1,7 @@
 package instagram
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -76,6 +77,18 @@ var StoriesExtractor = &models.Extractor{
 	Hidden:     true,
 
 	GetFunc: func(ctx *models.ExtractorContext) (*models.ExtractorResponse, error) {
+		// a story link carries the media id already. highlights have
+		// one of their own, which the private api doesn't know
+		if HasSession(ctx) && !strings.Contains(ctx.ContentURL, "/stories/highlights/") {
+			media, err := GetPrivateAPIMediaByID(ctx, ctx.ContentID, "https://www.instagram.com/")
+			if err == nil {
+				ctx.Debugf("story extracted via private api")
+				return &models.ExtractorResponse{
+					Media: media,
+				}, nil
+			}
+			ctx.Debugf("private api failed: %v", err)
+		}
 		media, err := GetIGramStory(ctx)
 		return &models.ExtractorResponse{
 			Media: media,
@@ -114,17 +127,83 @@ func GetPrivateAPIMedia(ctx *models.ExtractorContext) (*models.Media, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to build media id: %w", err)
 	}
+	return GetPrivateAPIMediaByID(ctx, mediaID, "https://www.instagram.com/p/"+ctx.ContentID+"/")
+}
 
-	headers := map[string]string{
-		"x-ig-app-id": instagramAppID,
-		"Accept":      "*/*",
-		"Referer":     "https://www.instagram.com/p/" + ctx.ContentID + "/",
+// works for anything with a media id: posts, reels and stories
+func GetPrivateAPIMediaByID(
+	ctx *models.ExtractorContext,
+	mediaID string,
+	referer string,
+) (*models.Media, error) {
+	csrf, _ := InstagramSession(ctx.HTTPClient.Cookies)
+
+	// instagram keeps moving the web api between hosts and answers a request
+	// shaped for the wrong one with a generic "something went wrong", so the
+	// known variants are tried in order until one returns the media
+	var errs []string
+	for _, variant := range privateAPIVariants(referer, csrf) {
+		item, err := fetchPrivateMedia(ctx, variant, mediaID)
+		if err == nil {
+			ctx.Debugf("private api answered on %s", variant.name)
+			return ParsePrivateMedia(ctx, item)
+		}
+		errs = append(errs, variant.name+": "+err.Error())
 	}
+	return nil, errors.New(strings.Join(errs, "; "))
+}
+
+type privateAPIVariant struct {
+	name     string
+	endpoint string
+	headers  map[string]string
+}
+
+func privateAPIVariants(referer string, csrf string) []privateAPIVariant {
+	web := func(site string) map[string]string {
+		headers := map[string]string{
+			"X-IG-App-ID":      instagramAppID,
+			"X-ASBD-ID":        "129477",
+			"X-IG-WWW-Claim":   "0",
+			"X-Requested-With": "XMLHttpRequest",
+			"Accept":           "*/*",
+			"Accept-Language":  "en-US,en;q=0.9",
+			"Referer":          referer,
+			"Sec-Fetch-Dest":   "empty",
+			"Sec-Fetch-Mode":   "cors",
+			"Sec-Fetch-Site":   site,
+			"User-Agent":       privateAPIUserAgent,
+		}
+		if site != "same-origin" {
+			headers["Origin"] = "https://www.instagram.com"
+		}
+		if csrf != "" {
+			headers["X-CSRFToken"] = csrf
+		}
+		return headers
+	}
+	return []privateAPIVariant{
+		{name: "www", endpoint: privateAPIWebEndpoint, headers: web("same-origin")},
+		{name: "i", endpoint: privateAPIEndpoint, headers: web("same-site")},
+		{name: "app", endpoint: privateAPIEndpoint, headers: map[string]string{
+			"X-IG-App-ID":     instagramAndroidAppID,
+			"Accept":          "*/*",
+			"Accept-Language": "en-US",
+			"User-Agent":      instagramAndroidUserAgent,
+		}},
+	}
+}
+
+func fetchPrivateMedia(
+	ctx *models.ExtractorContext,
+	variant privateAPIVariant,
+	mediaID string,
+) (*PrivateMediaItem, error) {
 	resp, err := ctx.Fetch(
 		http.MethodGet,
-		fmt.Sprintf(privateAPIEndpoint, mediaID),
+		fmt.Sprintf(variant.endpoint, mediaID),
 		&networking.RequestParams{
-			Headers: headers,
+			Headers: variant.headers,
 		},
 	)
 	if err != nil {
@@ -132,26 +211,33 @@ func GetPrivateAPIMedia(ctx *models.ExtractorContext) (*models.Media, error) {
 	}
 	defer resp.Body.Close()
 
-	logger.WriteFile("ig_private_api_response", resp)
+	logger.WriteFile("ig_private_api_response_"+variant.name, resp)
 
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("failed to get media info: %s", resp.Status)
-	}
 	// without a valid session instagram answers with the web app itself
 	contentType := resp.Header.Get("Content-Type")
 	if !strings.Contains(contentType, "json") {
-		return nil, fmt.Errorf("session not accepted, got %q", contentType)
+		// the final url tells why: /accounts/login means the session was
+		// rejected, /challenge or /suspended means the account is blocked
+		finalURL := ""
+		if resp.Request != nil && resp.Request.URL != nil {
+			finalURL = resp.Request.URL.Path
+		}
+		return nil, fmt.Errorf("%s, got %q (ended at %q)", resp.Status, contentType, finalURL)
 	}
 
 	var response PrivateMediaResponse
 	decoder := sonic.ConfigFastest.NewDecoder(resp.Body)
 	if err := decoder.Decode(&response); err != nil {
-		return nil, fmt.Errorf("failed to parse response: %w", err)
+		return nil, fmt.Errorf("%s, failed to parse response: %w", resp.Status, err)
 	}
-	if len(response.Items) == 0 {
-		return nil, fmt.Errorf("no items in response")
+	if resp.StatusCode != http.StatusOK || len(response.Items) == 0 {
+		message := response.Message
+		if message == "" {
+			message = "no items in response"
+		}
+		return nil, fmt.Errorf("%s, %q", resp.Status, message)
 	}
-	return ParsePrivateMedia(ctx, response.Items[0])
+	return response.Items[0], nil
 }
 
 func GetEmbedMedia(ctx *models.ExtractorContext) (*models.Media, error) {

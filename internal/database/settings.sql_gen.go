@@ -74,6 +74,22 @@ func (q *Queries) SetChatMediaAlbumLimit(ctx context.Context, arg SetChatMediaAl
 	return err
 }
 
+const setChatYoutubeQuality = `-- name: SetChatYoutubeQuality :exec
+UPDATE settings
+SET youtube_quality = $1, updated_at = CURRENT_TIMESTAMP
+WHERE chat_id = $2
+`
+
+type SetChatYoutubeQualityParams struct {
+	YoutubeQuality string
+	ChatID         int64
+}
+
+func (q *Queries) SetChatYoutubeQuality(ctx context.Context, arg SetChatYoutubeQualityParams) error {
+	_, err := q.db.Exec(ctx, setChatYoutubeQuality, arg.YoutubeQuality, arg.ChatID)
+	return err
+}
+
 const toggleChatCaptions = `-- name: ToggleChatCaptions :exec
 UPDATE settings
 SET captions = NOT captions, updated_at = CURRENT_TIMESTAMP

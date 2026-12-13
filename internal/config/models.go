@@ -22,6 +22,17 @@ type EnvConfig struct {
 
 	Proxy string
 
+	// yt-dlp, used by the youtube extractor
+	YtdlpPath   string
+	YtdlpFormat string
+	YtdlpArgs   string
+	// videos up to this length are fetched as vp9/av1 and re-encoded
+	// to h264, since youtube's own h264 falls apart in busy scenes
+	YtdlpReencodeMax time.Duration
+	// reply to youtube links with a quality menu instead of
+	// downloading straight away (not for inline mode)
+	YoutubeAskQuality bool
+
 	MaxDuration  time.Duration
 	MaxFileSize  int64
 	RepoURL      string

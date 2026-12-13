@@ -1,6 +1,7 @@
 package youtube
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"regexp"
@@ -8,6 +9,7 @@ import (
 	"github.com/govdbot/govd/internal/logger"
 	"github.com/govdbot/govd/internal/models"
 	"github.com/govdbot/govd/internal/util"
+	"github.com/govdbot/govd/internal/ytdlp"
 
 	"github.com/bytedance/sonic"
 )
@@ -24,7 +26,7 @@ var Extractor = &models.Extractor{
 	},
 
 	GetFunc: func(ctx *models.ExtractorContext) (*models.ExtractorResponse, error) {
-		video, err := GetVideoFromInv(ctx)
+		video, err := GetVideo(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -34,17 +36,41 @@ var Extractor = &models.Extractor{
 	},
 }
 
+// yt-dlp first, invidious instances (if configured) as a fallback
+func GetVideo(ctx *models.ExtractorContext) (*models.Media, error) {
+	if ctx.Config == nil {
+		return nil, fmt.Errorf("youtube not configured")
+	}
+	hasInstances := len(ctx.Config.Instance) > 0
+
+	media, err := GetVideoFromYtdlp(ctx)
+	switch {
+	case err == nil:
+		return media, nil
+	case errors.Is(err, ytdlp.ErrMissing) && !hasInstances:
+		return nil, fmt.Errorf("youtube needs yt-dlp installed or an invidious instance configured")
+	case ytdlp.IsContentError(err) || !hasInstances:
+		return nil, err
+	}
+	if !errors.Is(err, ytdlp.ErrMissing) {
+		ctx.Warnf("yt-dlp failed, trying invidious: %v", err)
+	}
+	return GetVideoFromInv(ctx)
+}
+
 func GetVideoFromInv(ctx *models.ExtractorContext) (*models.Media, error) {
 	if ctx.Config == nil {
 		return nil, fmt.Errorf("youtube not configured")
 	}
-	var err error
+	err := fmt.Errorf("no youtube instance configured")
 	for i := range ctx.Config.Instance {
-		instance, err := GetInvInstance(ctx, i)
+		var instance string
+		instance, err = GetInvInstance(ctx, i)
 		if err != nil {
 			continue
 		}
-		media, err := GetFromInstance(ctx, instance)
+		var media *models.Media
+		media, err = GetFromInstance(ctx, instance)
 		if err == nil {
 			return media, nil
 		}
@@ -54,7 +80,7 @@ func GetVideoFromInv(ctx *models.ExtractorContext) (*models.Media, error) {
 }
 
 func GetFromInstance(ctx *models.ExtractorContext, instance string) (*models.Media, error) {
-	videoID := ctx.ContentID
+	videoID, _ := ParseContentID(ctx.ContentID)
 	reqURL := instance +
 		invEndpoint +
 		videoID +

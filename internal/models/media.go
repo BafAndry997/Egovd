@@ -65,6 +65,16 @@ type MediaFormat struct {
 	InitSegment      string
 	Segments         []string
 	DecryptionKey    *DecryptionKey
+
+	// when set, the format is fetched by this function instead of
+	// the built-in downloader (e.g. by an external tool like yt-dlp).
+	// it receives the suggested file name and returns the path of
+	// the downloaded file, which it must add to the files tracker.
+	CustomDownload func(ctx *ExtractorContext, fileName string) (string, error)
+
+	// the downloaded file already holds just the piece asked
+	// for with ExtractorContext.Trim, so the core must not cut it
+	Trimmed bool
 }
 
 type DownloadedFormat struct {

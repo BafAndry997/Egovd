@@ -9,6 +9,7 @@ import (
 	"github.com/govdbot/govd/internal/config"
 	"github.com/govdbot/govd/internal/database"
 	"github.com/govdbot/govd/internal/extractors"
+	"github.com/govdbot/govd/internal/extractors/youtube"
 	"github.com/govdbot/govd/internal/localization"
 	"github.com/govdbot/govd/internal/util"
 	"github.com/nicksnyder/go-i18n/v2/i18n"
@@ -53,6 +54,48 @@ var botSettings = []BotSettings{
 			return res.Language
 		},
 		OptionsChunk: 3,
+	},
+	{
+		ID:             "youtube_quality",
+		ButtonKey:      localization.YoutubeQualityButton.ID,
+		DescriptionKey: localization.YoutubeQualitySettingsMessage.ID,
+
+		Type:  SettingsTypeSelect,
+		Scope: SettingsScopeAll,
+
+		OptionsFunc: func(l *localization.Localizer) []*BotSettingsOptions {
+			options := []*BotSettingsOptions{{
+				Name: l.T(&i18n.LocalizeConfig{
+					MessageID: localization.YoutubeAskOption.ID,
+				}),
+				Value: youtube.SettingAsk,
+			}}
+			for _, height := range youtube.SettingHeights {
+				options = append(options, &BotSettingsOptions{
+					Name:  height + "p",
+					Value: height,
+				})
+			}
+			return append(options, &BotSettingsOptions{
+				Name: l.T(&i18n.LocalizeConfig{
+					MessageID: localization.YoutubeAudioButton.ID,
+				}),
+				Value: youtube.SettingAudio,
+			})
+		},
+		SetValueFunc: func(ctx context.Context, chatID int64, value any) error {
+			setting, ok := value.(string)
+			if !ok || !youtube.ValidSetting(setting) {
+				return nil
+			}
+			return database.Q().SetChatYoutubeQuality(ctx, database.SetChatYoutubeQualityParams{
+				YoutubeQuality: setting,
+				ChatID:         chatID,
+			})
+		},
+		GetCurrentValueFunc: func(res *database.GetOrCreateChatRow) any {
+			return res.YoutubeQuality
+		},
 	},
 	{
 		ID:             "captions",

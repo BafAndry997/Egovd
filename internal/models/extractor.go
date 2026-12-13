@@ -43,6 +43,13 @@ type ExtractorContext struct {
 
 	// allows plugins to download additional formats
 	DownloadFunc func(*ExtractorContext, int, *MediaFormat) (*DownloadedFormat, error)
+
+	// when set, only this piece of the media is wanted
+	Trim *Trim
+
+	// receives the progress of long downloads, can be nil.
+	// may be called from several goroutines
+	Progress func(stage ProgressStage, percent int)
 }
 
 func (e *ExtractorContext) Debugf(format string, args ...interface{}) {
@@ -78,7 +85,16 @@ func (e *ExtractorContext) Errorf(format string, args ...interface{}) {
 }
 
 func (e *ExtractorContext) Key() string {
-	return e.Extractor.ID + "/" + e.ContentID
+	return e.Extractor.ID + "/" + e.CacheID()
+}
+
+// the id the result is stored under: a trimmed
+// video must not be served to who wants all of it
+func (e *ExtractorContext) CacheID() string {
+	if e.Trim == nil {
+		return e.ContentID
+	}
+	return e.ContentID + "~" + e.Trim.String()
 }
 
 func (e *ExtractorContext) SetChat(chat *database.GetOrCreateChatRow) {
@@ -87,7 +103,7 @@ func (e *ExtractorContext) SetChat(chat *database.GetOrCreateChatRow) {
 
 func (e *ExtractorContext) NewMedia() *Media {
 	return &Media{
-		ContentID:   e.ContentID,
+		ContentID:   e.CacheID(),
 		ContentURL:  e.ContentURL,
 		ExtractorID: e.Extractor.ID,
 	}

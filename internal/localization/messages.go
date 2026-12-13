@@ -191,4 +191,52 @@ var (
 		ID:    "ErrorPermissionDenied",
 		Other: "the bot does not have sufficient permissions to send this media. please grant the necessary permissions and try again",
 	}
+	YoutubeQualityMessage = &i18n.Message{
+		ID:    "YoutubeQualityMessage",
+		Other: "choose the download quality",
+	}
+	YoutubeQualityLegend = &i18n.Message{
+		ID:    "YoutubeQualityLegend",
+		Other: "{{.Video}} video: plays in the chat\n{{.File}} file: original quality, to download",
+	}
+	YoutubeAudioButton = &i18n.Message{
+		ID:    "YoutubeAudioButton",
+		Other: "audio only",
+	}
+	YoutubeCancelButton = &i18n.Message{
+		ID:    "YoutubeCancelButton",
+		Other: "cancel",
+	}
+	YoutubeQualityButton = &i18n.Message{
+		ID:    "YoutubeQualityButton",
+		Other: "youtube quality",
+	}
+	YoutubeQualitySettingsMessage = &i18n.Message{
+		ID:    "YoutubeQualitySettingsMessage",
+		Other: "select the quality for youtube videos. with a fixed one they are downloaded right away, without asking; if a video doesn't have it, the closest lower one is used",
+	}
+	YoutubeAskOption = &i18n.Message{
+		ID:    "YoutubeAskOption",
+		Other: "always ask",
+	}
+	ProgressDownloadMessage = &i18n.Message{
+		ID:    "ProgressDownloadMessage",
+		Other: "downloading…",
+	}
+	ProgressConvertMessage = &i18n.Message{
+		ID:    "ProgressConvertMessage",
+		Other: "converting…",
+	}
+	ProgressUploadMessage = &i18n.Message{
+		ID:    "ProgressUploadMessage",
+		Other: "sending…",
+	}
+	ErrorInvalidTrim = &i18n.Message{
+		ID:    "ErrorInvalidTrim",
+		Other: "invalid time range: write it right after the link as 1:20-1:45, within the length of the video",
+	}
+	YoutubeNotYourChoice = &i18n.Message{
+		ID:    "YoutubeNotYourChoice",
+		Other: "only who sent the link can choose",
+	}
 )

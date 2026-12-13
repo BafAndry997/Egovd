@@ -21,9 +21,11 @@ func HandleDownloadTask(
 	acquireQueue(key)
 	defer releaseQueue(key)
 
-	message := ctx.EffectiveMessage
-	isSpoiler := util.HasHashtagEntity(message, "spoiler") ||
-		util.HasHashtagEntity(message, "nsfw")
+	var isSpoiler bool
+	if message := linkMessage(ctx); message != nil {
+		isSpoiler = util.HasHashtagEntity(message, "spoiler") ||
+			util.HasHashtagEntity(message, "nsfw")
+	}
 
 	taskResult, err := executeDownload(extractorCtx, false)
 	if err != nil {
@@ -35,6 +37,8 @@ func HandleDownloadTask(
 		bot.Username,
 		extractorCtx.Chat.Captions,
 	)
+
+	extractorCtx.ReportProgress(models.StageUpload, models.ProgressUnknown)
 
 	_, err = SendFormats(
 		bot, ctx, extractorCtx,
@@ -108,7 +112,7 @@ func taskFromDatabase(ctx *models.ExtractorContext) (*models.TaskResult, error) 
 		ctx.Context,
 		database.GetMediaByContentIDParams{
 			ExtractorID: ctx.Extractor.ID,
-			ContentID:   ctx.ContentID,
+			ContentID:   ctx.CacheID(),
 		},
 	)
 	if err != nil {

@@ -38,3 +38,8 @@ WHERE chat_id = @chat_id;
 UPDATE settings
 SET delete_links = NOT delete_links, updated_at = CURRENT_TIMESTAMP
 WHERE chat_id = @chat_id;
+
+-- name: SetChatYoutubeQuality :exec
+UPDATE settings
+SET youtube_quality = @youtube_quality, updated_at = CURRENT_TIMESTAMP
+WHERE chat_id = @chat_id;

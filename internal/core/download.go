@@ -122,6 +122,16 @@ func downloadItem(
 		}
 	}
 
+	if ctx.Trim != nil && !format.Trimmed {
+		if err := trimFormat(ctx, downloadedFormat); err != nil {
+			formats <- &models.DownloadedFormat{
+				Index: index,
+				Error: fmt.Errorf("failed to trim: %w", err),
+			}
+			return
+		}
+	}
+
 	formats <- downloadedFormat
 }
 
@@ -130,12 +140,14 @@ func downloadFormat(
 	index int,
 	format *models.MediaFormat,
 ) (*models.DownloadedFormat, error) {
-	if len(format.URL) == 0 {
-		return nil, fmt.Errorf("no URL found for selected format")
-	}
-	for _, formatURL := range format.URL {
-		if formatURL == "" {
-			return nil, fmt.Errorf("empty URL found for selected format")
+	if format.CustomDownload == nil {
+		if len(format.URL) == 0 {
+			return nil, fmt.Errorf("no URL found for selected format")
+		}
+		for _, formatURL := range format.URL {
+			if formatURL == "" {
+				return nil, fmt.Errorf("empty URL found for selected format")
+			}
 		}
 	}
 
@@ -172,7 +184,10 @@ func downloadFormat(
 
 	// for video and audio, download to file
 	var err error
-	if len(format.Segments) > 0 {
+	switch {
+	case format.CustomDownload != nil:
+		filePath, err = format.CustomDownload(ctx, fileName)
+	case len(format.Segments) > 0:
 		if format.DownloadSettings != nil {
 			// add decryption key to download settings if present
 			format.DownloadSettings.DecryptionKey = format.DecryptionKey
@@ -183,7 +198,7 @@ func downloadFormat(
 			fileName,
 			format.DownloadSettings,
 		)
-	} else {
+	default:
 		filePath, err = download.DownloadFile(
 			ctx, format.URL,
 			fileName, format.DownloadSettings,

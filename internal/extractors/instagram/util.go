@@ -29,7 +29,12 @@ const (
 	graphQLEndpoint = "https://www.instagram.com/graphql/query/"
 	polarisAction   = "PolarisPostActionLoadPostQueryQuery"
 
-	privateAPIEndpoint = "https://www.instagram.com/api/v1/media/%s/info/"
+	privateAPIEndpoint    = "https://i.instagram.com/api/v1/media/%s/info/"
+	privateAPIWebEndpoint = "https://www.instagram.com/api/v1/media/%s/info/"
+	privateAPIUserAgent   = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0"
+	// the android app talks to i.instagram.com with its own id and agent
+	instagramAndroidAppID     = "567067343352427"
+	instagramAndroidUserAgent = "Instagram 361.0.0.46.88 Android (33/13; 420dpi; 1080x2340; samsung; SM-G991B; o1s; exynos2100; en_US; 674675155)"
 	instagramAppID     = "936619743392459"
 
 	// shortcodes are the media id written in this alphabet

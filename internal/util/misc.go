@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf16"
 
 	"github.com/govdbot/govd/internal/config"
 	"github.com/govdbot/govd/internal/database"
@@ -46,6 +47,19 @@ func ExtractBaseHost(rawURL string) (string, error) {
 		return "", fmt.Errorf("invalid domain structure")
 	}
 	return parts[0], nil
+}
+
+// cuts the text to at most limit utf-16 units, which is how telegram
+// counts them, without ever splitting a character in half
+func Truncate(text string, limit int) string {
+	var units int
+	for i, r := range text {
+		units += max(utf16.RuneLen(r), 1)
+		if units > limit {
+			return text[:i]
+		}
+	}
+	return text
 }
 
 func ExceedsMaxFileSize(fileSize int64) bool {

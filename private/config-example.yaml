@@ -1,6 +1,6 @@
 youtube:
+  # yt-dlp is used by default; invidious instances are an optional fallback
   instance: https://instance.com
-  disabled: true
 
 instagram:
   proxy: http://localhost:8080

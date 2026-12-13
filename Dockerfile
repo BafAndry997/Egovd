@@ -39,7 +39,28 @@ RUN --mount=type=cache,target=/var/cache/apk,sharing=locked \
         --repository="https://dl-cdn.alpinelinux.org/alpine/edge/main" \
         --repository="https://dl-cdn.alpinelinux.org/alpine/edge/community" \
         "ffmpeg>=8.0" \
-        "libheif>=1.21"
+        "libheif>=1.21" \
+        "python3" \
+        "py3-brotli" \
+        "py3-certifi" \
+        "py3-mutagen" \
+        "py3-pycryptodomex" \
+        "py3-requests" \
+        "py3-websockets" \
+        "deno"
+
+# yt-dlp from pip rather than apk: youtube breaks it often and the
+# fixes land on pypi weeks before alpine. [default] pulls yt-dlp-ejs,
+# which together with deno solves youtube's javascript challenges;
+# the compiled dependencies come from apk above (system site packages)
+# so nothing has to be built against musl here.
+# bump YTDLP_REFRESH (any value) to force a fresh yt-dlp on rebuild,
+# otherwise buildkit happily reuses the cached layer.
+ARG YTDLP_REFRESH=0
+RUN python3 -m venv --system-site-packages /opt/yt-dlp \
+    && /opt/yt-dlp/bin/pip install --no-cache-dir --upgrade "yt-dlp[default]" \
+    && ln -s /opt/yt-dlp/bin/yt-dlp /usr/local/bin/yt-dlp \
+    && yt-dlp --version
 
 COPY --from=builder /app/govd ./govd
 

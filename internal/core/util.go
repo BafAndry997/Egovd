@@ -71,6 +71,9 @@ func getThumbnail(
 		format.Height = bounds.H
 	} else if format.Type == database.MediaTypeVideo {
 		return libav.ExtractVideoThumbnail(filePath, thumbnailFilePath)
+	} else {
+		// audio without a cover
+		return "", nil
 	}
 
 	return thumbnailFilePath, nil
@@ -79,17 +82,20 @@ func getThumbnail(
 func insertVideoInfo(format *models.MediaFormat, filePath string) {
 	duration, width, height := util.ExtractMP4Metadata(filePath)
 	if duration == 0 && width == 0 && height == 0 {
-		duration, width, height = libav.ExtractVideoMetadata(filePath)
+		width, height, duration = libav.ExtractVideoMetadata(filePath)
 	}
 	format.Duration = duration
 	format.Width = width
 	format.Height = height
 }
 
+// telegram stops at 1024, header included
+const maxCaptionLength = 600
+
 func formatCaption(media *models.Media, username string, isEnabled bool) string {
-	caption := media.Caption
-	if len(caption) > 600 {
-		caption = caption[:600] + "..."
+	caption := util.Truncate(media.Caption, maxCaptionLength)
+	if len(caption) < len(media.Caption) {
+		caption = strings.TrimSpace(caption) + "..."
 	}
 	formatText := func(s string) string {
 		s = strings.ReplaceAll(s, "{{username}}", username)

@@ -103,6 +103,12 @@ func registerHandlers(dispatcher *ext.Dispatcher) *ext.Dispatcher {
 		botHandlers.URLHandler,
 	))
 
+	// youtube quality menu
+	dispatcher.AddHandler(handlers.NewCallback(
+		callbackquery.Prefix("yt:"),
+		botHandlers.YoutubeQualityHandler,
+	))
+
 	// inline
 	dispatcher.AddHandler(handlers.NewInlineQuery(
 		inlinequery.All,

@@ -117,6 +117,8 @@ type IGramStoryResponse struct {
 // graphql endpoint, doesn't depend on a persisted query id
 type PrivateMediaResponse struct {
 	Items []*PrivateMediaItem `json:"items"`
+	// set when status is "fail", e.g. "login_required"
+	Message string `json:"message"`
 }
 
 type PrivateMediaItem struct {
