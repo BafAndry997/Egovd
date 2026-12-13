@@ -14,18 +14,24 @@ import (
 	"github.com/govdbot/govd/internal/models"
 )
 
-// encodes src to h264, keeping its audio
+// encodes src, described by format, to h264.
+// its audio is kept when telegram can play it
 func Reencode(
 	ctx *models.ExtractorContext,
+	format *models.MediaFormat,
 	srcPath string,
 	outPath string,
 	maxrate int64,
-	seconds int32,
 ) error {
 	args := []string{"-i", srcPath, "-map", "0:v:0", "-map", "0:a:0?"}
 	args = append(args, h264Args(maxrate)...)
-	args = append(args, "-c:a", "copy")
-	return runFFmpeg(ctx, args, outPath, seconds)
+	switch format.AudioCodec {
+	case database.MediaCodecAac, database.MediaCodecMp3, "":
+		args = append(args, "-c:a", "copy")
+	default:
+		args = append(args, "-c:a", "aac", "-b:a", "160k")
+	}
+	return runFFmpeg(ctx, args, outPath, format.Duration)
 }
 
 // cuts the piece in ctx.Trim out of a local file. with a maxrate the

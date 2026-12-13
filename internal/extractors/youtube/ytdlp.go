@@ -220,7 +220,7 @@ func downloadReencoded(
 	defer os.Remove(srcPath)
 
 	outPath := dl.Base + ".mp4"
-	err = ytdlp.Reencode(ctx, srcPath, outPath, maxrate, format.Duration)
+	err = ytdlp.Reencode(ctx, format, srcPath, outPath, maxrate)
 	if err == nil {
 		err = ytdlp.UpdateFormat(ctx, format, outPath)
 	}
