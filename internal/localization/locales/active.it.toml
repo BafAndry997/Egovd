@@ -202,6 +202,12 @@ other = "converto…"
 [ProgressUploadMessage]
 other = "invio…"
 
+[ErrorLinkExpired]
+other = "questo link è scaduto: copialo di nuovo dall'app e manda quello nuovo"
+
+[ErrorUnsupportedFile]
+other = "si possono scaricare solo foto, video e audio"
+
 [ErrorInvalidTrim]
 other = "intervallo non valido: scrivilo subito dopo il link, così: 1:20-1:45, entro la durata del video"
 

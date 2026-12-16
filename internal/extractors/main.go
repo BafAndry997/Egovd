@@ -1,6 +1,7 @@
 package extractors
 
 import (
+	"github.com/govdbot/govd/internal/extractors/discord"
 	"github.com/govdbot/govd/internal/extractors/facebook"
 	"github.com/govdbot/govd/internal/extractors/instagram"
 	"github.com/govdbot/govd/internal/extractors/ninegag"
@@ -34,4 +35,5 @@ var Extractors = append([]*models.Extractor{
 	reddit.Extractor,
 	reddit.ShortExtractor,
 	threads.Extractor,
+	discord.Extractor,
 }, sites.Extractors...)

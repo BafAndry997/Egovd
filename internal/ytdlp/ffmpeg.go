@@ -2,16 +2,21 @@ package ytdlp
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"os"
+	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/govdbot/govd/internal/config"
 	"github.com/govdbot/govd/internal/database"
 	"github.com/govdbot/govd/internal/models"
+	"github.com/govdbot/govd/internal/util"
 )
 
 // encodes src, described by format, to h264.
@@ -102,6 +107,9 @@ func runFFmpeg(
 	return nil
 }
 
+// the file holds a video codec the bot can't name, see MakePlayable
+var ErrUnknownCodec = errors.New("unsupported video codec in the downloaded file")
+
 // replaces what the site declared about
 // a format with what's really in the file
 func UpdateFormat(ctx *models.ExtractorContext, format *models.MediaFormat, filePath string) error {
@@ -154,17 +162,125 @@ func UpdateFormat(ctx *models.ExtractorContext, format *models.MediaFormat, file
 	if !video && !audio {
 		return fmt.Errorf("no video or audio in the downloaded file")
 	}
-	if video && format.VideoCodec == "" {
-		return fmt.Errorf("unsupported video codec in the downloaded file")
-	}
 	if !audio {
 		format.AudioCodec = ""
+	}
+	if !video {
+		format.Type = database.MediaTypeAudio
+		format.VideoCodec = ""
+		format.Width, format.Height = 0, 0
 	}
 	if seconds, err := strconv.ParseFloat(probe.Format.Duration, 64); err == nil && seconds > 0 {
 		format.Duration = int32(max(math.Round(seconds), 1))
 		format.Bitrate = int64(float64(format.FileSize) * 8 / seconds)
 	}
+	if video && format.VideoCodec == "" {
+		return ErrUnknownCodec
+	}
 	return nil
+}
+
+// short videos in codecs telegram doesn't play in the chat (twitch clips
+// are all hevc, discord has plenty of webm and gif) are re-encoded to
+// h264, the longer ones go as a file, as they are. audio telegram doesn't
+// play becomes aac. returns the path of the file to send.
+// unknownCodec says UpdateFormat couldn't name the video codec
+func MakePlayable(
+	ctx *models.ExtractorContext,
+	format *models.MediaFormat,
+	filePath string,
+	outBase string,
+	unknownCodec bool,
+) (string, error) {
+	if format.Type == database.MediaTypeAudio {
+		return playableAudio(ctx, format, filePath, outBase)
+	}
+	if _, kind := format.GetInfo(); kind == models.FileTypeVideo && !unknownCodec {
+		if strings.EqualFold(filepath.Ext(filePath), ".mp4") {
+			return filePath, nil
+		}
+		// .mov and the like: same streams, in the box telegram expects
+		outPath := outBase + ".mp4"
+		args := []string{"-i", filePath, "-map", "0:v:0", "-map", "0:a:0?", "-c", "copy"}
+		if err := runFFmpeg(ctx, args, outPath, format.Duration); err != nil {
+			return "", err
+		}
+		if err := UpdateFormat(ctx, format, outPath); err != nil {
+			return "", err
+		}
+		return outPath, nil
+	}
+	maxrate := TrimMaxrate(format.Duration)
+	if float64(format.Duration) > config.Env.YtdlpReencodeMax.Seconds() || maxrate == 0 {
+		if unknownCodec {
+			return "", ErrUnknownCodec
+		}
+		return filePath, nil
+	}
+	if format.Bitrate > 0 && !unknownCodec {
+		// h264 needs more than newer codecs, but not any amount
+		maxrate = min(maxrate, max(format.Bitrate*5/2, 1_500_000))
+	}
+	ctx.Debugf("re-encoding %q to h264 (maxrate %d)", format.VideoCodec, maxrate)
+
+	subCtx, cancel := context.WithTimeout(ctx.Context, reencodeTimeout)
+	defer cancel()
+	sub := *ctx
+	sub.Context = subCtx
+	outPath := outBase + ".h264.mp4"
+	encoded := *format
+	err := Reencode(&sub, format, filePath, outPath, maxrate)
+	if err == nil {
+		err = UpdateFormat(&sub, &encoded, outPath)
+	}
+	if err != nil {
+		if ctx.Context.Err() != nil {
+			return "", util.ErrTimeout
+		}
+		if unknownCodec {
+			return "", err
+		}
+		ctx.Warnf("re-encoding failed, sending the original: %v", err)
+		return filePath, nil
+	}
+	*format = encoded
+	return outPath, nil
+}
+
+// leaves time to send the original if the encode takes too long
+const reencodeTimeout = 3 * time.Minute
+
+func playableAudio(
+	ctx *models.ExtractorContext,
+	format *models.MediaFormat,
+	filePath string,
+	outBase string,
+) (string, error) {
+	switch format.AudioCodec {
+	case database.MediaCodecAac, database.MediaCodecMp3:
+		// the extension decides how telegram shows it
+		ext, _ := format.GetInfo()
+		if strings.EqualFold(filepath.Ext(filePath), "."+string(ext)) {
+			return filePath, nil
+		}
+		outPath := outBase + "." + string(ext)
+		if err := runFFmpeg(ctx, []string{"-i", filePath, "-map", "0:a:0", "-c", "copy"}, outPath, format.Duration); err != nil {
+			return "", err
+		}
+		return outPath, nil
+	case database.MediaCodecFlac:
+		// lossless, people want it as it is
+		return filePath, nil
+	}
+	outPath := outBase + ".m4a"
+	err := runFFmpeg(ctx, []string{"-i", filePath, "-map", "0:a:0", "-c:a", "aac", "-b:a", "192k"}, outPath, format.Duration)
+	if err != nil {
+		return "", err
+	}
+	if err := UpdateFormat(ctx, format, outPath); err != nil {
+		return "", err
+	}
+	return outPath, nil
 }
 
 // by ffprobe's names

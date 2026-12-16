@@ -231,6 +231,14 @@ var (
 		ID:    "ProgressUploadMessage",
 		Other: "sending…",
 	}
+	ErrorLinkExpired = &i18n.Message{
+		ID:    "ErrorLinkExpired",
+		Other: "this link has expired: copy it again from the app and send the new one",
+	}
+	ErrorUnsupportedFile = &i18n.Message{
+		ID:    "ErrorUnsupportedFile",
+		Other: "only photos, videos and audio can be downloaded",
+	}
 	ErrorInvalidTrim = &i18n.Message{
 		ID:    "ErrorInvalidTrim",
 		Other: "invalid time range: write it right after the link as 1:20-1:45, within the length of the video",

@@ -242,6 +242,8 @@ func h264Args(maxrate int64) []string {
 		"-maxrate", strconv.FormatInt(maxrate, 10),
 		"-bufsize", strconv.FormatInt(maxrate*2, 10),
 		"-pix_fmt", "yuv420p",
+		// x264 wants even sizes, gifs and phone videos don't always have them
+		"-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2",
 	}
 }
 

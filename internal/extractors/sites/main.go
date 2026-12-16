@@ -3,13 +3,11 @@
 package sites
 
 import (
-	"context"
+	"errors"
 	"fmt"
 	"math"
 	"regexp"
-	"time"
 
-	"github.com/govdbot/govd/internal/config"
 	"github.com/govdbot/govd/internal/database"
 	"github.com/govdbot/govd/internal/models"
 	"github.com/govdbot/govd/internal/util"
@@ -176,56 +174,10 @@ func download(
 	if err != nil {
 		return "", err
 	}
-	if err := ytdlp.UpdateFormat(ctx, format, filePath); err != nil {
+	err = ytdlp.UpdateFormat(ctx, format, filePath)
+	unknown := errors.Is(err, ytdlp.ErrUnknownCodec)
+	if err != nil && !unknown {
 		return "", err
 	}
-	return makePlayable(ctx, format, filePath, dl.Base+".h264.mp4")
-}
-
-// leaves time to send the original if the encode takes too long
-const reencodeTimeout = 3 * time.Minute
-
-// some sites only have codecs telegram doesn't play in the chat (twitch
-// clips are all hevc). short videos are re-encoded to h264,
-// the others go as a file, as they are
-func makePlayable(
-	ctx *models.ExtractorContext,
-	format *models.MediaFormat,
-	filePath string,
-	outPath string,
-) (string, error) {
-	if _, kind := format.GetInfo(); kind != models.FileTypeDocument {
-		return filePath, nil
-	}
-	if float64(format.Duration) > config.Env.YtdlpReencodeMax.Seconds() {
-		return filePath, nil
-	}
-	maxrate := ytdlp.TrimMaxrate(format.Duration)
-	if maxrate == 0 {
-		return filePath, nil
-	}
-	if format.Bitrate > 0 {
-		// h264 needs more than newer codecs, but not any amount
-		maxrate = min(maxrate, max(format.Bitrate*5/2, 1_500_000))
-	}
-	ctx.Debugf("re-encoding %s to h264 (maxrate %d)", format.VideoCodec, maxrate)
-
-	subCtx, cancel := context.WithTimeout(ctx.Context, reencodeTimeout)
-	defer cancel()
-	sub := *ctx
-	sub.Context = subCtx
-	encoded := *format
-	err := ytdlp.Reencode(&sub, format, filePath, outPath, maxrate)
-	if err == nil {
-		err = ytdlp.UpdateFormat(&sub, &encoded, outPath)
-	}
-	if err != nil {
-		if ctx.Context.Err() != nil {
-			return "", util.ErrTimeout
-		}
-		ctx.Warnf("re-encoding failed, sending the original: %v", err)
-		return filePath, nil
-	}
-	*format = encoded
-	return outPath, nil
+	return ytdlp.MakePlayable(ctx, format, filePath, dl.Base, unknown)
 }
