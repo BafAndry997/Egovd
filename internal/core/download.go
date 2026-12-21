@@ -172,6 +172,13 @@ func downloadFormat(
 			return nil, fmt.Errorf("failed to download image: %w", err)
 		}
 
+		kind, err := util.DetectImageFormat(file)
+		if err != nil {
+			return nil, fmt.Errorf("failed to read image: %w", err)
+		}
+		format.ImageFormat = kind
+		format.FileSize = file.Size()
+
 		base := strings.TrimSuffix(fileName, filepath.Ext(fileName))
 		filePath, bounds, err := util.SavePhoto(file, download.ToPath(base))
 		if err != nil {
@@ -251,6 +258,7 @@ func downloadOriginalPhoto(
 		return nil, fmt.Errorf("failed to read image: %w", err)
 	}
 	format.Original = true
+	format.ImageFormat = kind
 	format.FileSize = file.Size()
 
 	base := strings.ReplaceAll(uuid.NewString(), "-", "")

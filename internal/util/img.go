@@ -107,7 +107,8 @@ func SavePhoto(file *bytes.Reader, basePath string) (string, *imageBounds, error
 	return path, bounds, err
 }
 
-// converts a photo to jpeg, no bigger than telegram would make it
+// converts a photo to jpeg, no bigger than telegram would make it,
+// and returns the size it had before
 func PhotoToJPEG(file io.ReadSeeker, outputPath string) (*imageBounds, error) {
 	if _, err := file.Seek(0, io.SeekStart); err != nil {
 		return nil, err
@@ -117,22 +118,24 @@ func PhotoToJPEG(file io.ReadSeeker, outputPath string) (*imageBounds, error) {
 		return nil, err
 	}
 	w, h := img.Bounds().Dx(), img.Bounds().Dy()
-	if models.FitsPhoto(int32(w), int32(h)) {
+	bounds := &imageBounds{W: int32(w), H: int32(h)}
+	if models.FitsPhoto(bounds.W, bounds.H) {
 		w, h = fitWithin(w, h, maxPhotoSide)
 	}
 	if err := writeJPEG(img, w, h, draw.CatmullRom, photoQuality, outputPath); err != nil {
 		return nil, err
 	}
-	return &imageBounds{W: int32(w), H: int32(h)}, nil
+	return bounds, nil
 }
 
-// the size that keeps the proportions with no side over the limit
+// the size that keeps the proportions with no side over the limit.
+// rounds up, or a photo just within telegram's 20:1 would no longer be
 func fitWithin(w int, h int, limit int) (int, int) {
 	longest := max(w, h)
 	if longest <= limit {
 		return w, h
 	}
-	return max(w*limit/longest, 1), max(h*limit/longest, 1)
+	return (w*limit + longest - 1) / longest, (h*limit + longest - 1) / longest
 }
 
 func writeJPEG(

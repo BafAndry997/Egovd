@@ -81,6 +81,10 @@ func StoreMedia(
 		fileID := fileIDs[i]
 		fileSize := fileSizes[i]
 		format := formats[i].Format
+		if format.ImageFormat != "" {
+			// telegram makes photos smaller
+			fileSize = format.FileSize
+		}
 
 		err = qtx.CreateMediaFormat(ctx, database.CreateMediaFormatParams{
 			ItemID:   itemID,
@@ -122,6 +126,10 @@ func StoreMedia(
 			Bitrate: pgtype.Int8{
 				Int64: format.Bitrate,
 				Valid: format.Bitrate != 0,
+			},
+			ImageFormat: pgtype.Text{
+				String: string(format.ImageFormat),
+				Valid:  format.ImageFormat != "",
 			},
 		})
 		if err != nil {

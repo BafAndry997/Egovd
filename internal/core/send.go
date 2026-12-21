@@ -140,9 +140,18 @@ func sendAlbum(
 	for i, index := range indexes {
 		f := formats[index]
 		var caption string
+		described := []int{index}
 		if i == 0 {
 			caption = options.Caption
 		}
+		// files show a caption each, anything else one for the whole album
+		if _, kind := f.Format.GetInfo(); kind != models.FileTypeDocument {
+			described = nil
+			if i == 0 {
+				described = indexes
+			}
+		}
+		caption = withPhotoInfo(caption, formats, described)
 		inputMedia, err := f.Format.GetInputMedia(
 			f.FilePath, f.ThumbnailFilePath,
 			caption, options.IsSpoiler,
@@ -153,6 +162,25 @@ func sendAlbum(
 		inputMediaList = append(inputMediaList, inputMedia)
 	}
 	return bot.SendMediaGroup(chatID, inputMediaList, messageOptions)
+}
+
+// adds resolution, size and format of the photos with the given indexes
+func withPhotoInfo(
+	caption string,
+	formats []*models.DownloadedFormat,
+	indexes []int,
+) string {
+	var photos []*models.MediaFormat
+	for _, index := range indexes {
+		if f := formats[index].Format; f.Type == database.MediaTypePhoto {
+			photos = append(photos, f)
+		}
+	}
+	info := models.PhotoInfo(photos)
+	if info == "" {
+		return caption
+	}
+	return strings.TrimLeft(strings.TrimRight(caption, "\n")+"\n"+info, "\n")
 }
 
 func isBadRequest(err error) bool {
@@ -181,15 +209,13 @@ func convertPhotos(
 		}
 		outPath := strings.TrimSuffix(f.FilePath, ext) + ".jpeg"
 		ctx.FilesTracker.Add(outPath)
-		bounds, err := util.PhotoToJPEG(file, outPath)
+		_, err = util.PhotoToJPEG(file, outPath)
 		file.Close()
 		if err != nil {
 			ctx.Warnf("failed to convert %s photo: %v", ext, err)
 			return false
 		}
 		f.FilePath = outPath
-		f.Format.Width = bounds.W
-		f.Format.Height = bounds.H
 		converted = true
 	}
 	return converted
@@ -256,7 +282,7 @@ func SendInlineFormats(
 
 	inputMedia, err := format.Format.GetInputMedia(
 		format.FilePath, format.ThumbnailFilePath,
-		options.Caption, options.IsSpoiler,
+		withPhotoInfo(options.Caption, formats, []int{0}), options.IsSpoiler,
 	)
 	if err != nil {
 		return err

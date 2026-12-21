@@ -174,21 +174,22 @@ type Media struct {
 }
 
 type MediaFormat struct {
-	FormatID   string
-	ItemID     int64
-	FileID     string
-	Type       MediaType
-	AudioCodec NullMediaCodec
-	VideoCodec NullMediaCodec
-	Duration   pgtype.Int4
-	Title      pgtype.Text
-	Artist     pgtype.Text
-	Width      pgtype.Int4
-	Height     pgtype.Int4
-	Bitrate    pgtype.Int8
-	FileSize   pgtype.Int8
-	CreatedAt  pgtype.Timestamptz
-	UpdatedAt  pgtype.Timestamptz
+	FormatID    string
+	ItemID      int64
+	FileID      string
+	Type        MediaType
+	AudioCodec  NullMediaCodec
+	VideoCodec  NullMediaCodec
+	Duration    pgtype.Int4
+	Title       pgtype.Text
+	Artist      pgtype.Text
+	Width       pgtype.Int4
+	Height      pgtype.Int4
+	Bitrate     pgtype.Int8
+	FileSize    pgtype.Int8
+	CreatedAt   pgtype.Timestamptz
+	UpdatedAt   pgtype.Timestamptz
+	ImageFormat pgtype.Text
 }
 
 type MediaItem struct {

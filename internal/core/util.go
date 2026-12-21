@@ -19,18 +19,19 @@ var ErrNoMedia = errors.New("no media found")
 
 func parseFormatFromDB(row *database.GetMediaFormatRow) *models.MediaFormat {
 	return &models.MediaFormat{
-		FormatID:   row.FormatID,
-		FileID:     row.FileID,
-		Type:       row.Type,
-		AudioCodec: row.AudioCodec.MediaCodec,
-		VideoCodec: row.VideoCodec.MediaCodec,
-		FileSize:   row.FileSize.Int64,
-		Duration:   row.Duration.Int32,
-		Title:      row.Title.String,
-		Artist:     row.Artist.String,
-		Width:      row.Width.Int32,
-		Height:     row.Height.Int32,
-		Bitrate:    row.Bitrate.Int64,
+		FormatID:    row.FormatID,
+		FileID:      row.FileID,
+		Type:        row.Type,
+		AudioCodec:  row.AudioCodec.MediaCodec,
+		VideoCodec:  row.VideoCodec.MediaCodec,
+		FileSize:    row.FileSize.Int64,
+		Duration:    row.Duration.Int32,
+		Title:       row.Title.String,
+		Artist:      row.Artist.String,
+		Width:       row.Width.Int32,
+		Height:      row.Height.Int32,
+		Bitrate:     row.Bitrate.Int64,
+		ImageFormat: models.ImageFormat(row.ImageFormat.String),
 	}
 }
 

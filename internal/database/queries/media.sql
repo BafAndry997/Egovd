@@ -34,7 +34,8 @@ INSERT INTO media_format (
     artist,
     width,
     height,
-    bitrate
+    bitrate,
+    image_format
 ) VALUES (
     @format_id,
     @item_id,
@@ -48,7 +49,8 @@ INSERT INTO media_format (
     @artist,
     @width,
     @height,
-    @bitrate
+    @bitrate,
+    @image_format
 );
 
 -- name: GetMediaByContentID :one
@@ -92,7 +94,8 @@ SELECT
     artist,
     width,
     height,
-    bitrate
+    bitrate,
+    image_format
 FROM media_format WHERE item_id = @item_id;
 
 -- name: DeleteMediaByContentID :exec

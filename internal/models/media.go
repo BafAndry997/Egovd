@@ -78,6 +78,12 @@ type MediaFormat struct {
 
 	// a photo to send as a file, just as the site has it
 	Original bool
+
+	// how the site has the photo, whatever it is converted to. width,
+	// height and file size are those of the site's photo as well.
+	// empty for media stored before this was recorded, whose
+	// file size is that of telegram's copy
+	ImageFormat ImageFormat
 }
 
 type DownloadedFormat struct {
@@ -169,6 +175,50 @@ func (f *MediaFormat) ToString() string {
 		parts = append(parts, fmt.Sprintf("size: %s", fileSize))
 	}
 	return "[" + strings.Join(parts, ", ") + "]"
+}
+
+// describes the photos in a line for the caption: resolution, size and
+// format for one, just the resolutions for more. empty if nothing is known
+func PhotoInfo(photos []*MediaFormat) string {
+	var parts []string
+	if len(photos) == 1 {
+		photo := photos[0]
+		if resolution := photo.formatResolution(); resolution != "" {
+			parts = append(parts, resolution)
+		}
+		if photo.ImageFormat != "" {
+			parts = append(parts,
+				photo.formatFileSize(),
+				strings.ToUpper(string(photo.ImageFormat)),
+			)
+		}
+		if len(parts) == 0 {
+			return ""
+		}
+		return "📐 " + strings.Join(parts, " · ")
+	}
+	for _, photo := range photos {
+		resolution := photo.formatResolution()
+		if resolution == "" {
+			return ""
+		}
+		parts = append(parts, resolution)
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	// in the order of the album, or once if they are all the same
+	if len(slices.Compact(slices.Clone(parts))) == 1 {
+		parts = parts[:1]
+	}
+	return "📐 " + strings.Join(parts, ", ")
+}
+
+func (f *MediaFormat) formatResolution() string {
+	if f.Width <= 0 || f.Height <= 0 {
+		return ""
+	}
+	return fmt.Sprintf("%d×%d", f.Width, f.Height)
 }
 
 func (f *MediaFormat) GetFileName() string {

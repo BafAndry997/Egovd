@@ -62,7 +62,8 @@ INSERT INTO media_format (
     artist,
     width,
     height,
-    bitrate
+    bitrate,
+    image_format
 ) VALUES (
     $1,
     $2,
@@ -76,24 +77,26 @@ INSERT INTO media_format (
     $10,
     $11,
     $12,
-    $13
+    $13,
+    $14
 )
 `
 
 type CreateMediaFormatParams struct {
-	FormatID   string
-	ItemID     int64
-	FileID     string
-	Type       MediaType
-	AudioCodec NullMediaCodec
-	VideoCodec NullMediaCodec
-	Duration   pgtype.Int4
-	FileSize   pgtype.Int8
-	Title      pgtype.Text
-	Artist     pgtype.Text
-	Width      pgtype.Int4
-	Height     pgtype.Int4
-	Bitrate    pgtype.Int8
+	FormatID    string
+	ItemID      int64
+	FileID      string
+	Type        MediaType
+	AudioCodec  NullMediaCodec
+	VideoCodec  NullMediaCodec
+	Duration    pgtype.Int4
+	FileSize    pgtype.Int8
+	Title       pgtype.Text
+	Artist      pgtype.Text
+	Width       pgtype.Int4
+	Height      pgtype.Int4
+	Bitrate     pgtype.Int8
+	ImageFormat pgtype.Text
 }
 
 func (q *Queries) CreateMediaFormat(ctx context.Context, arg CreateMediaFormatParams) error {
@@ -111,6 +114,7 @@ func (q *Queries) CreateMediaFormat(ctx context.Context, arg CreateMediaFormatPa
 		arg.Width,
 		arg.Height,
 		arg.Bitrate,
+		arg.ImageFormat,
 	)
 	return err
 }
@@ -234,24 +238,26 @@ SELECT
     artist,
     width,
     height,
-    bitrate
+    bitrate,
+    image_format
 FROM media_format WHERE item_id = $1
 `
 
 type GetMediaFormatRow struct {
-	FormatID   string
-	ItemID     int64
-	FileID     string
-	Type       MediaType
-	AudioCodec NullMediaCodec
-	VideoCodec NullMediaCodec
-	Duration   pgtype.Int4
-	FileSize   pgtype.Int8
-	Title      pgtype.Text
-	Artist     pgtype.Text
-	Width      pgtype.Int4
-	Height     pgtype.Int4
-	Bitrate    pgtype.Int8
+	FormatID    string
+	ItemID      int64
+	FileID      string
+	Type        MediaType
+	AudioCodec  NullMediaCodec
+	VideoCodec  NullMediaCodec
+	Duration    pgtype.Int4
+	FileSize    pgtype.Int8
+	Title       pgtype.Text
+	Artist      pgtype.Text
+	Width       pgtype.Int4
+	Height      pgtype.Int4
+	Bitrate     pgtype.Int8
+	ImageFormat pgtype.Text
 }
 
 func (q *Queries) GetMediaFormat(ctx context.Context, itemID int64) (GetMediaFormatRow, error) {
@@ -271,6 +277,7 @@ func (q *Queries) GetMediaFormat(ctx context.Context, itemID int64) (GetMediaFor
 		&i.Width,
 		&i.Height,
 		&i.Bitrate,
+		&i.ImageFormat,
 	)
 	return i, err
 }
