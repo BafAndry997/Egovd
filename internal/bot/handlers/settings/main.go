@@ -98,6 +98,21 @@ var botSettings = []BotSettings{
 		},
 	},
 	{
+		ID:             "photo_info",
+		ButtonKey:      localization.PhotoInfoButton.ID,
+		DescriptionKey: localization.PhotoInfoSettingsMessage.ID,
+
+		Type:  SettingsTypeToggle,
+		Scope: SettingsScopeAll,
+
+		ToggleFunc: func(ctx context.Context, chatID int64) error {
+			return database.Q().ToggleChatPhotoInfo(ctx, chatID)
+		},
+		GetCurrentValueFunc: func(res *database.GetOrCreateChatRow) any {
+			return res.PhotoInfo
+		},
+	},
+	{
 		ID:             "captions",
 		ButtonKey:      localization.CaptionsButton.ID,
 		DescriptionKey: localization.CaptionsSettingsMessage.ID,

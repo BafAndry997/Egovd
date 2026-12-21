@@ -95,8 +95,9 @@ func HandleInlineResultTask(
 		bot, ctx, extractorCtx,
 		taskResult.Media, taskResult.Formats,
 		&models.SendFormatsOptions{
-			Caption:  caption,
-			IsStored: taskResult.IsStored,
+			Caption:   caption,
+			IsStored:  taskResult.IsStored,
+			PhotoInfo: extractorCtx.Chat.PhotoInfo,
 		},
 	)
 	if err != nil {

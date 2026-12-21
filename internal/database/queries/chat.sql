@@ -33,6 +33,7 @@ SELECT
     s.language,
     s.disabled_extractors,
     s.delete_links,
-    s.youtube_quality
+    s.youtube_quality,
+    s.photo_info
 FROM final_chat c 
 JOIN final_settings s ON s.chat_id = c.chat_id;

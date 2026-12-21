@@ -55,6 +55,7 @@ func HandleDownloadTask(
 			Caption:   caption,
 			IsSpoiler: isSpoiler,
 			IsStored:  taskResult.IsStored,
+			PhotoInfo: extractorCtx.Chat.PhotoInfo,
 		},
 	)
 	if err != nil {

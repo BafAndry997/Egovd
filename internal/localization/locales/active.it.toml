@@ -214,6 +214,12 @@ other = "qui non ci sono foto: /original serve solo per quelle"
 [OriginalUsageMessage]
 other = "rispondi con /original a una foto che ti ho mandato, o al suo link, per avere il file com'è sul sito, senza la compressione di telegram. in un album rispondi al primo elemento. puoi anche scrivere /original seguito dal link"
 
+[PhotoInfoButton]
+other = "info foto"
+
+[PhotoInfoSettingsMessage]
+other = "quando abilitato, sotto le foto compaiono risoluzione, peso e formato"
+
 [RefreshUsageMessage]
 other = "rispondi con /refresh a un link, o al contenuto che ti ho mandato, per scaricarlo di nuovo. in un album rispondi al primo elemento. puoi anche scrivere /refresh seguito dal link"
 

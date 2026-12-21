@@ -247,6 +247,14 @@ var (
 		ID:    "OriginalUsageMessage",
 		Other: "reply with /original to a photo i sent you, or to its link, to get the file just as the site has it, without telegram's compression. in an album, reply to the first media. you can also write /original followed by the link",
 	}
+	PhotoInfoButton = &i18n.Message{
+		ID:    "PhotoInfoButton",
+		Other: "photo info",
+	}
+	PhotoInfoSettingsMessage = &i18n.Message{
+		ID:    "PhotoInfoSettingsMessage",
+		Other: "when enabled, resolution, size and format of photos are shown below them",
+	}
 	RefreshUsageMessage = &i18n.Message{
 		ID:    "RefreshUsageMessage",
 		Other: "reply with /refresh to a link, or to the media i sent for it, to download it again. in an album, reply to the first media. you can also write /refresh followed by the link",

@@ -151,7 +151,9 @@ func sendAlbum(
 				described = indexes
 			}
 		}
-		caption = withPhotoInfo(caption, formats, described)
+		if options.PhotoInfo {
+			caption = withPhotoInfo(caption, formats, described)
+		}
 		inputMedia, err := f.Format.GetInputMedia(
 			f.FilePath, f.ThumbnailFilePath,
 			caption, options.IsSpoiler,
@@ -266,9 +268,10 @@ func SendInlineFormats(
 		bot, ctx, extractorCtx,
 		media, formats,
 		&models.SendFormatsOptions{
-			Caption:  options.Caption,
-			IsStored: options.IsStored,
-			Delete:   true,
+			Caption:   options.Caption,
+			IsStored:  options.IsStored,
+			Delete:    true,
+			PhotoInfo: options.PhotoInfo,
 		},
 	)
 	if err != nil {
@@ -280,9 +283,13 @@ func SendInlineFormats(
 	fileID := util.GetMessageFileID(&msg)
 	format.Format.FileID = fileID
 
+	caption := options.Caption
+	if options.PhotoInfo {
+		caption = withPhotoInfo(caption, formats, []int{0})
+	}
 	inputMedia, err := format.Format.GetInputMedia(
 		format.FilePath, format.ThumbnailFilePath,
-		withPhotoInfo(options.Caption, formats, []int{0}), options.IsSpoiler,
+		caption, options.IsSpoiler,
 	)
 	if err != nil {
 		return err
