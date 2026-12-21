@@ -1,6 +1,8 @@
 package core
 
 import (
+	"errors"
+
 	"github.com/PaulSonOfLars/gotgbot/v2"
 	"github.com/PaulSonOfLars/gotgbot/v2/ext"
 	"github.com/govdbot/govd/internal/config"
@@ -25,6 +27,12 @@ func HandleDownloadTask(
 	if message := linkMessage(ctx); message != nil {
 		isSpoiler = util.HasHashtagEntity(message, "spoiler") ||
 			util.HasHashtagEntity(message, "nsfw")
+		// /refresh replies to the link, or to the media it sent
+		if source := message.ReplyToMessage; extractorCtx.Refresh && source != nil {
+			isSpoiler = isSpoiler || source.HasMediaSpoiler ||
+				util.HasHashtagEntity(source, "spoiler") ||
+				util.HasHashtagEntity(source, "nsfw")
+		}
 	}
 
 	taskResult, err := executeDownload(extractorCtx, false)
@@ -59,7 +67,7 @@ func HandleDownloadTask(
 // this function is wrapped by singleflight
 // to prevent duplicate downloads
 func executeDownload(extractorCtx *models.ExtractorContext, isInline bool) (*models.TaskResult, error) {
-	if config.Env.Caching {
+	if config.Env.Caching && !extractorCtx.Refresh {
 		task, err := taskFromDatabase(extractorCtx)
 		if err == nil {
 			if isInline && len(task.Media.Items) > 1 {
@@ -96,6 +104,10 @@ func executeDownload(extractorCtx *models.ExtractorContext, isInline bool) (*mod
 		return nil, err
 	}
 
+	if extractorCtx.OriginalPhotos() && hasPhotos(resp.Media) {
+		resp.Media.ContentID = extractorCtx.OriginalsCacheID()
+	}
+
 	formats, err := downloadMediaFormats(extractorCtx, resp.Media)
 	if err != nil {
 		return nil, err
@@ -108,18 +120,7 @@ func executeDownload(extractorCtx *models.ExtractorContext, isInline bool) (*mod
 }
 
 func taskFromDatabase(ctx *models.ExtractorContext) (*models.TaskResult, error) {
-	mediaRow, err := database.Q().GetMediaByContentID(
-		ctx.Context,
-		database.GetMediaByContentIDParams{
-			ExtractorID: ctx.Extractor.ID,
-			ContentID:   ctx.CacheID(),
-		},
-	)
-	if err != nil {
-		return nil, err
-	}
-
-	media, err := ParseStoredMedia(ctx.Context, ctx.Extractor, &mediaRow)
+	media, err := storedMedia(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -137,6 +138,53 @@ func taskFromDatabase(ctx *models.ExtractorContext) (*models.TaskResult, error) 
 		Formats:  formats,
 		IsStored: true,
 	}, nil
+}
+
+func storedMedia(ctx *models.ExtractorContext) (*models.Media, error) {
+	find := func(contentID string) (*models.Media, error) {
+		mediaRow, err := database.Q().GetMediaByContentID(
+			ctx.Context,
+			database.GetMediaByContentIDParams{
+				ExtractorID: ctx.Extractor.ID,
+				ContentID:   contentID,
+			},
+		)
+		if err != nil {
+			return nil, err
+		}
+		return ParseStoredMedia(ctx.Context, ctx.Extractor, &mediaRow)
+	}
+
+	if !ctx.OriginalPhotos() {
+		return find(ctx.CacheID())
+	}
+	media, err := find(ctx.OriginalsCacheID())
+	if err == nil {
+		for _, item := range media.Items {
+			for _, format := range item.Formats {
+				format.Original = format.Type == database.MediaTypePhoto
+			}
+		}
+		return media, nil
+	}
+	media, err = find(ctx.CacheID())
+	if err == nil && hasPhotos(media) {
+		return nil, errOnlyCompressed
+	}
+	return media, err
+}
+
+var errOnlyCompressed = errors.New("the stored photos are not the originals")
+
+func hasPhotos(media *models.Media) bool {
+	for _, item := range media.Items {
+		for _, format := range item.Formats {
+			if format.Type == database.MediaTypePhoto {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func checkAlbumLimit(n int, chat *database.GetOrCreateChatRow) error {

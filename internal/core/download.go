@@ -2,8 +2,12 @@ package core
 
 import (
 	"fmt"
+	"io"
+	"os"
+	"strings"
 	"sync"
 
+	"github.com/google/uuid"
 	"github.com/govdbot/govd/internal/database"
 	"github.com/govdbot/govd/internal/models"
 	"github.com/govdbot/govd/internal/util"
@@ -151,6 +155,10 @@ func downloadFormat(
 		}
 	}
 
+	if format.Type == database.MediaTypePhoto && ctx.OriginalPhotos() {
+		return downloadOriginalPhoto(ctx, index, format)
+	}
+
 	fileName := format.GetFileName()
 	var filePath string
 	var thumbnailFilePath string
@@ -227,6 +235,74 @@ func downloadFormat(
 		FilePath:          filePath,
 		ThumbnailFilePath: thumbnailFilePath,
 	}, nil
+}
+
+// saves the photo just as the site sends it, no conversion to jpeg
+func downloadOriginalPhoto(
+	ctx *models.ExtractorContext,
+	index int,
+	format *models.MediaFormat,
+) (*models.DownloadedFormat, error) {
+	file, err := download.DownloadFileInMemory(ctx, format.URL, format.DownloadSettings)
+	if err != nil {
+		return nil, fmt.Errorf("failed to download image: %w", err)
+	}
+	// also makes sure it is an image, and not an error page
+	kind, err := util.DetectImageFormat(file)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read image: %w", err)
+	}
+	format.Original = true
+	format.FileSize = file.Size()
+
+	base := strings.ReplaceAll(uuid.NewString(), "-", "")
+	filePath := download.ToPath(base + "." + imageExtension(kind))
+	ctx.FilesTracker.Add(filePath)
+	if err := saveFile(file, filePath); err != nil {
+		return nil, fmt.Errorf("failed to save image: %w", err)
+	}
+
+	// telegram doesn't always make a preview for files.
+	// going without one is no reason to fail
+	thumbnailPath := download.ToPath(base + ".thumb.jpeg")
+	ctx.FilesTracker.Add(thumbnailPath)
+	bounds, err := util.ImgThumbnail(file, thumbnailPath)
+	if err != nil {
+		ctx.Debugf("no preview for the original photo: %v", err)
+		thumbnailPath = ""
+	} else {
+		format.Width = bounds.W
+		format.Height = bounds.H
+	}
+
+	return &models.DownloadedFormat{
+		Format:            format,
+		Index:             index,
+		FilePath:          filePath,
+		ThumbnailFilePath: thumbnailPath,
+	}, nil
+}
+
+func imageExtension(kind models.ImageFormat) string {
+	switch kind {
+	case models.ImageFormatJPEG:
+		return "jpg"
+	case models.ImageFormatHEIF:
+		return "heic"
+	}
+	return string(kind)
+}
+
+func saveFile(content io.Reader, path string) error {
+	file, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(file, content); err != nil {
+		file.Close()
+		return err
+	}
+	return file.Close()
 }
 
 func collectDownloadedFormats(

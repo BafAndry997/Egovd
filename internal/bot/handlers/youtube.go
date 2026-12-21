@@ -18,12 +18,14 @@ import (
 	"github.com/nicksnyder/go-i18n/v2/i18n"
 )
 
-// callback data: "yt:<video id>:<quality>:<user id>[:<trim>]", where
-// quality is one of youtube's (see quality.go) or ytCancel, and trim is
-// "<start>-<end>" in seconds. under the 64 bytes telegram allows.
+// callback data: "yt:<video id>:<quality>:<user id>[:<trim>][:r]", where
+// quality is one of youtube's (see quality.go) or ytCancel, trim is
+// "<start>-<end>" in seconds, and r is there when the menu comes from
+// /refresh. under the 64 bytes telegram allows.
 const (
 	ytCallbackPrefix = "yt:"
 	ytCancel         = "x"
+	ytRefresh        = "r"
 )
 
 const (
@@ -52,6 +54,9 @@ func YoutubeQualityMenu(
 		s := ytCallbackPrefix + videoID + ":" + quality + ":" + strconv.FormatInt(userID, 10)
 		if extractorCtx.Trim != nil {
 			s += ":" + extractorCtx.Trim.String()
+		}
+		if extractorCtx.Refresh {
+			s += ":" + ytRefresh
 		}
 		return s
 	}
@@ -153,6 +158,10 @@ func YoutubeQualityMenu(
 func YoutubeQualityHandler(bot *gotgbot.Bot, ctx *ext.Context) error {
 	cq := ctx.CallbackQuery
 	parts := strings.Split(strings.TrimPrefix(cq.Data, ytCallbackPrefix), ":")
+	refresh := len(parts) > 3 && parts[len(parts)-1] == ytRefresh
+	if refresh {
+		parts = parts[:len(parts)-1]
+	}
 	if len(parts) != 3 && len(parts) != 4 {
 		cq.Answer(bot, nil)
 		return ext.EndGroups
@@ -193,6 +202,7 @@ func YoutubeQualityHandler(bot *gotgbot.Bot, ctx *ext.Context) error {
 	defer extractorCtx.CancelFunc()
 	extractorCtx.ContentID = youtube.ContentIDWithQuality(videoID, quality)
 	extractorCtx.SetChat(chat)
+	extractorCtx.Refresh = refresh
 	if len(parts) == 4 {
 		extractorCtx.Trim, err = models.TrimFromString(parts[3])
 		if err != nil {

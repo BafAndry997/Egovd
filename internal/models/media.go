@@ -75,6 +75,9 @@ type MediaFormat struct {
 	// the downloaded file already holds just the piece asked
 	// for with ExtractorContext.Trim, so the core must not cut it
 	Trimmed bool
+
+	// a photo to send as a file, just as the site has it
+	Original bool
 }
 
 type DownloadedFormat struct {
@@ -88,6 +91,10 @@ type DownloadedFormat struct {
 // returns the file extension and the InputMedia type.
 func (f *MediaFormat) GetInfo() (FileExtension, FileType) {
 	if f.Type == database.MediaTypePhoto {
+		if f.Original {
+			// the real extension is only known after the download
+			return FileExtensionJPEG, FileTypeDocument
+		}
 		// telegram constraints on photos:
 		// - width + height must not exceed 10000
 		// - aspect ratio must not exceed 20:1
@@ -350,6 +357,8 @@ func (format *MediaFormat) GetInputMedia(
 			Thumbnail: thumbnailFileInputMedia,
 			Caption:   messageCaption,
 			ParseMode: gotgbot.ParseModeHTML,
+			// or a webp would turn into a sticker and a gif into a video
+			DisableContentTypeDetection: format.Original,
 		}, nil
 	default:
 		return nil, fmt.Errorf("unknown input type: %s", inputMediaType)

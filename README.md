@@ -21,6 +21,8 @@ Simply send a link to the bot and let EGOVD handle the rest: content detection, 
 * 🌐 Support for a wide range of websites and extractors
 * ✂️ Get just a piece of a video: write the range right after the link, like `https://youtu.be/… 1:20-1:45`
 * 📺 Pick the YouTube quality each time, or set one per chat in `/settings`
+* 🖼️ Get photos as files, uncompressed: turn on *original photos* in `/settings`
+* 🔄 Reply `/refresh` to a link, or to what the bot sent for it, to download it again instead of reusing the stored copy
 * ⚡ Fast performance with minimal resource usage
 * 🧠 Approximately **80 MB of RAM usage**
 * 💾 Lightweight installation requiring around **150 MB of disk space**

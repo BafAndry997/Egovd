@@ -123,6 +123,17 @@ func (q *Queries) ToggleChatNsfw(ctx context.Context, chatID int64) error {
 	return err
 }
 
+const toggleChatOriginalPhotos = `-- name: ToggleChatOriginalPhotos :exec
+UPDATE settings
+SET original_photos = NOT original_photos, updated_at = CURRENT_TIMESTAMP
+WHERE chat_id = $1
+`
+
+func (q *Queries) ToggleChatOriginalPhotos(ctx context.Context, chatID int64) error {
+	_, err := q.db.Exec(ctx, toggleChatOriginalPhotos, chatID)
+	return err
+}
+
 const toggleChatSilentMode = `-- name: ToggleChatSilentMode :exec
 UPDATE settings
 SET silent = NOT silent, updated_at = CURRENT_TIMESTAMP

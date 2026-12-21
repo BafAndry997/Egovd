@@ -69,6 +69,40 @@ func ImgToJPEG(
 	return bounds, nil
 }
 
+// telegram wants previews within 320x320
+const thumbnailSize = 320
+
+// writes a small jpeg preview, and returns the size of the image itself
+func ImgThumbnail(file io.ReadSeeker, outputPath string) (*imageBounds, error) {
+	if _, err := file.Seek(0, io.SeekStart); err != nil {
+		return nil, err
+	}
+	img, _, err := DecodeImage(file, 0)
+	if err != nil {
+		return nil, err
+	}
+	w, h := img.Bounds().Dx(), img.Bounds().Dy()
+	scale := min(1, float64(thumbnailSize)/float64(max(w, h, 1)))
+	dst := image.NewRGBA(image.Rect(
+		0, 0,
+		max(int(float64(w)*scale), 1),
+		max(int(float64(h)*scale), 1),
+	))
+	// jpeg has no transparency: without this it would come out black
+	draw.Draw(dst, dst.Bounds(), image.White, image.Point{}, draw.Src)
+	draw.ApproxBiLinear.Scale(dst, dst.Bounds(), img, img.Bounds(), draw.Over, nil)
+
+	outputFile, err := os.Create(outputPath)
+	if err != nil {
+		return nil, err
+	}
+	defer outputFile.Close()
+	if err := jpeg.Encode(outputFile, dst, nil); err != nil {
+		return nil, err
+	}
+	return &imageBounds{W: int32(w), H: int32(h)}, nil
+}
+
 func DecodeImage(
 	file io.ReadSeeker,
 	resize int,

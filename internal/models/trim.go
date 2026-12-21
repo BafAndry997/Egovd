@@ -75,6 +75,28 @@ func TrimFromString(s string) (*Trim, error) {
 	return NewTrim(int32(startSeconds), int32(endSeconds))
 }
 
+// a media fragment, the standard way to link to a piece ("#t=80,105").
+// sites that don't know about it ignore it
+const trimFragment = "#t="
+
+func (t *Trim) AddToURL(url string) string {
+	return fmt.Sprintf("%s%s%d,%d", url, trimFragment, t.Start, t.End)
+}
+
+// reads back what AddToURL wrote: the url alone,
+// and the range or nil when there is none
+func TrimFromURL(url string) (string, *Trim) {
+	base, fragment, found := strings.Cut(url, trimFragment)
+	if !found {
+		return url, nil
+	}
+	trim, err := TrimFromString(strings.Replace(fragment, ",", "-", 1))
+	if err != nil {
+		return url, nil
+	}
+	return base, trim
+}
+
 // for people: "1:20-1:45"
 func (t *Trim) Timestamps() string {
 	return timestamp(t.Start) + "-" + timestamp(t.End)

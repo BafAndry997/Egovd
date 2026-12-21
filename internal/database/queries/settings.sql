@@ -43,3 +43,8 @@ WHERE chat_id = @chat_id;
 UPDATE settings
 SET youtube_quality = @youtube_quality, updated_at = CURRENT_TIMESTAMP
 WHERE chat_id = @chat_id;
+
+-- name: ToggleChatOriginalPhotos :exec
+UPDATE settings
+SET original_photos = NOT original_photos, updated_at = CURRENT_TIMESTAMP
+WHERE chat_id = @chat_id;

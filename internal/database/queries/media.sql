@@ -94,3 +94,8 @@ SELECT
     height,
     bitrate
 FROM media_format WHERE item_id = @item_id;
+
+-- name: DeleteMediaByContentID :exec
+DELETE FROM media
+WHERE content_id = @content_id
+AND extractor_id = @extractor_id;

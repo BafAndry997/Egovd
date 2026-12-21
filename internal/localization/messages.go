@@ -239,6 +239,18 @@ var (
 		ID:    "ErrorUnsupportedFile",
 		Other: "only photos, videos and audio can be downloaded",
 	}
+	OriginalPhotosButton = &i18n.Message{
+		ID:    "OriginalPhotosButton",
+		Other: "original photos",
+	}
+	OriginalPhotosSettingsMessage = &i18n.Message{
+		ID:    "OriginalPhotosSettingsMessage",
+		Other: "when enabled, photos are sent as files, at the size and quality the site has them, without telegram's compression",
+	}
+	RefreshUsageMessage = &i18n.Message{
+		ID:    "RefreshUsageMessage",
+		Other: "reply with /refresh to a link, or to the media i sent for it, to download it again. in an album, reply to the first media. you can also write /refresh followed by the link",
+	}
 	ErrorInvalidTrim = &i18n.Message{
 		ID:    "ErrorInvalidTrim",
 		Other: "invalid time range: write it right after the link as 1:20-1:45, within the length of the video",

@@ -9,6 +9,7 @@ import (
 	"github.com/PaulSonOfLars/gotgbot/v2/ext/handlers/filters/message"
 	"github.com/govdbot/govd/internal/config"
 	"github.com/govdbot/govd/internal/core"
+	"github.com/govdbot/govd/internal/database"
 	"github.com/govdbot/govd/internal/extractors"
 	"github.com/govdbot/govd/internal/extractors/youtube"
 	"github.com/govdbot/govd/internal/localization"
@@ -57,18 +58,31 @@ func URLHandler(bot *gotgbot.Bot, ctx *ext.Context) error {
 	if chat != nil && slices.Contains(chat.DisabledExtractors, extractorCtx.Extractor.ID) {
 		return ext.EndGroups
 	}
-	extractorCtx.SetChat(chat)
-
-	err = util.SendTypingAction(bot, chat.ChatID)
-	if err != nil {
-		core.HandleError(bot, ctx, extractorCtx, err)
-		return ext.EndGroups
-	}
 
 	extractorCtx.Trim, err = trimFromMessage(message, url)
+	startDownload(bot, ctx, extractorCtx, chat, err)
+	return ext.EndGroups
+}
+
+// downloads and sends the media, or shows the youtube menu.
+// trimErr is what came out of reading the range, if any
+func startDownload(
+	bot *gotgbot.Bot,
+	ctx *ext.Context,
+	extractorCtx *models.ExtractorContext,
+	chat *database.GetOrCreateChatRow,
+	trimErr error,
+) {
+	extractorCtx.SetChat(chat)
+
+	err := util.SendTypingAction(bot, chat.ChatID)
 	if err != nil {
+		core.HandleError(bot, ctx, extractorCtx, err)
+		return
+	}
+	if trimErr != nil {
 		core.HandleError(bot, ctx, extractorCtx, util.ErrInvalidTrim)
-		return ext.EndGroups
+		return
 	}
 
 	if extractorCtx.Extractor.ID == youtube.Extractor.ID {
@@ -81,19 +95,16 @@ func URLHandler(bot *gotgbot.Bot, ctx *ext.Context) error {
 			if err != nil {
 				core.HandleError(bot, ctx, extractorCtx, err)
 			}
-			return ext.EndGroups
+			return
 		}
 	}
 
-	progress := core.NewProgressReply(bot, localization.New(chat.Language), message)
+	progress := core.NewProgressReply(bot, localization.New(chat.Language), ctx.EffectiveMessage)
 	defer progress.Delete()
 	extractorCtx.Progress = progress.Update
 
 	err = core.HandleDownloadTask(bot, ctx, extractorCtx)
 	if err != nil {
 		core.HandleError(bot, ctx, extractorCtx, err)
-		return ext.EndGroups
 	}
-
-	return ext.EndGroups
 }

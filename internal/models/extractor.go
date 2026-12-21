@@ -47,6 +47,10 @@ type ExtractorContext struct {
 	// when set, only this piece of the media is wanted
 	Trim *Trim
 
+	// download again even if the media is in the database,
+	// and store the new copy in place of that one
+	Refresh bool
+
 	// receives the progress of long downloads, can be nil.
 	// may be called from several goroutines
 	Progress func(stage ProgressStage, percent int)
@@ -97,14 +101,30 @@ func (e *ExtractorContext) CacheID() string {
 	return e.ContentID + "~" + e.Trim.String()
 }
 
+// the photos of who wants the original files are kept apart from the
+// ones telegram compressed. media without photos has a single entry
+func (e *ExtractorContext) OriginalsCacheID() string {
+	return e.CacheID() + "~orig"
+}
+
+// whether photos go as files, untouched
+func (e *ExtractorContext) OriginalPhotos() bool {
+	return e.Chat != nil && e.Chat.OriginalPhotos
+}
+
 func (e *ExtractorContext) SetChat(chat *database.GetOrCreateChatRow) {
 	e.Chat = chat
 }
 
 func (e *ExtractorContext) NewMedia() *Media {
+	contentURL := e.ContentURL
+	if e.Trim != nil {
+		// the link in the caption remembers the piece, for /refresh
+		contentURL = e.Trim.AddToURL(contentURL)
+	}
 	return &Media{
 		ContentID:   e.CacheID(),
-		ContentURL:  e.ContentURL,
+		ContentURL:  contentURL,
 		ExtractorID: e.Extractor.ID,
 	}
 }

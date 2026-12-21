@@ -20,6 +20,7 @@ func StoreMedia(
 	media *models.Media,
 	messages []gotgbot.Message,
 	formats []*models.DownloadedFormat,
+	replace bool,
 ) error {
 	if len(media.Items) == 0 {
 		return fmt.Errorf("no item to store")
@@ -40,6 +41,16 @@ func StoreMedia(
 	defer tx.Rollback(ctx)
 
 	qtx := database.Q().WithTx(tx)
+
+	if replace {
+		err := qtx.DeleteMediaByContentID(ctx, database.DeleteMediaByContentIDParams{
+			ExtractorID: extractor.ID,
+			ContentID:   media.ContentID,
+		})
+		if err != nil {
+			return err
+		}
+	}
 
 	mediaID, err := qtx.CreateMedia(ctx, database.CreateMediaParams{
 		ExtractorID: extractor.ID,

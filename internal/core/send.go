@@ -66,13 +66,13 @@ func SendFormats(
 		return nil, fmt.Errorf("failed to get chat id")
 	}
 
-	var sentMessages []gotgbot.Message
+	// kept in the order of formats, whatever the order they are sent in
+	sentMessages := make([]gotgbot.Message, len(formats))
 
-	mediaGroupChunks := slices.Collect(slices.Chunk(formats, 10))
-
-	for _, chunk := range mediaGroupChunks {
+	for _, chunk := range albums(formats) {
 		var inputMediaList []gotgbot.InputMedia
-		for i, f := range chunk {
+		for i, index := range chunk {
+			f := formats[index]
 			var caption string
 			if i == 0 {
 				caption = options.Caption
@@ -87,7 +87,7 @@ func SendFormats(
 			inputMediaList = append(inputMediaList, inputMedia)
 		}
 
-		util.SendMediaAction(bot, chatID, chunk[0].Format.Type)
+		util.SendMediaAction(bot, chatID, formats[chunk[0]].Format.Type)
 
 		msgs, err := bot.SendMediaGroup(
 			chatID,
@@ -107,7 +107,12 @@ func SendFormats(
 			}(msgs)
 		}
 
-		sentMessages = append(sentMessages, msgs...)
+		if len(msgs) != len(chunk) {
+			return nil, fmt.Errorf("sent %d media, telegram answered with %d", len(chunk), len(msgs))
+		}
+		for i, index := range chunk {
+			sentMessages[index] = msgs[i]
+		}
 	}
 	if len(sentMessages) == 0 {
 		return nil, fmt.Errorf("no messages sent")
@@ -124,13 +129,34 @@ func SendFormats(
 			extractorCtx.Context,
 			extractorCtx.Extractor,
 			media, sentMessages,
-			formats,
+			formats, extractorCtx.Refresh,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("failed to cache formats: %w", err)
 		}
 	}
 	return sentMessages, nil
+}
+
+// splits the formats, by index, in albums telegram accepts: ten media at
+// most, and files and audio only together with others of the same kind
+func albums(formats []*models.DownloadedFormat) [][]int {
+	var visual, files, audio []int
+	for i, f := range formats {
+		switch _, kind := f.Format.GetInfo(); kind {
+		case models.FileTypeDocument:
+			files = append(files, i)
+		case models.FileTypeAudio:
+			audio = append(audio, i)
+		default:
+			visual = append(visual, i)
+		}
+	}
+	var result [][]int
+	for _, group := range [][]int{visual, files, audio} {
+		result = slices.AppendSeq(result, slices.Chunk(group, 10))
+	}
+	return result
 }
 
 // the user's message holding the link: the message itself, or the one

@@ -208,6 +208,15 @@ other = "questo link è scaduto: copialo di nuovo dall'app e manda quello nuovo"
 [ErrorUnsupportedFile]
 other = "si possono scaricare solo foto, video e audio"
 
+[OriginalPhotosButton]
+other = "foto originali"
+
+[OriginalPhotosSettingsMessage]
+other = "quando abilitato, le foto arrivano come file, con le dimensioni e la qualità che hanno sul sito, senza la compressione di telegram"
+
+[RefreshUsageMessage]
+other = "rispondi con /refresh a un link, o al contenuto che ti ho mandato, per scaricarlo di nuovo. in un album rispondi al primo elemento. puoi anche scrivere /refresh seguito dal link"
+
 [ErrorInvalidTrim]
 other = "intervallo non valido: scrivilo subito dopo il link, così: 1:20-1:45, entro la durata del video"
 

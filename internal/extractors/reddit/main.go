@@ -121,7 +121,7 @@ func MediaFromAPI(ctx *models.ExtractorContext) (*models.Media, error) {
 			item.AddFormats(&models.MediaFormat{
 				FormatID: "photo",
 				Type:     database.MediaTypePhoto,
-				URL:      []string{util.UnescapeURL(image.Source.URL)},
+				URL:      photoURLs(ctx, util.UnescapeURL(image.Source.URL)),
 			})
 
 			return media, nil
@@ -140,7 +140,7 @@ func MediaFromAPI(ctx *models.ExtractorContext) (*models.Media, error) {
 					item.AddFormats(&models.MediaFormat{
 						FormatID: "photo",
 						Type:     database.MediaTypePhoto,
-						URL:      []string{util.UnescapeURL(obj.Media.URL)},
+						URL:      photoURLs(ctx, util.UnescapeURL(obj.Media.URL)),
 					})
 				case "AnimatedImage":
 					item.AddFormats(&models.MediaFormat{

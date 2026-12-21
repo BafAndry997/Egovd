@@ -109,6 +109,12 @@ func registerHandlers(dispatcher *ext.Dispatcher) *ext.Dispatcher {
 		botHandlers.YoutubeQualityHandler,
 	))
 
+	// download again
+	dispatcher.AddHandler(handlers.NewCommand(
+		"refresh",
+		botHandlers.RefreshHandler,
+	))
+
 	// inline
 	dispatcher.AddHandler(handlers.NewInlineQuery(
 		inlinequery.All,

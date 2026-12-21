@@ -130,6 +130,22 @@ func (q *Queries) CreateMediaItem(ctx context.Context, mediaID int64) (int64, er
 	return id, err
 }
 
+const deleteMediaByContentID = `-- name: DeleteMediaByContentID :exec
+DELETE FROM media
+WHERE content_id = $1
+AND extractor_id = $2
+`
+
+type DeleteMediaByContentIDParams struct {
+	ContentID   string
+	ExtractorID string
+}
+
+func (q *Queries) DeleteMediaByContentID(ctx context.Context, arg DeleteMediaByContentIDParams) error {
+	_, err := q.db.Exec(ctx, deleteMediaByContentID, arg.ContentID, arg.ExtractorID)
+	return err
+}
+
 const getMedia = `-- name: GetMedia :one
 SELECT 
     id,
