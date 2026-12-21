@@ -44,10 +44,7 @@ func GetHLSFormats(
 // on i.redd.it, minus the title that newer previews have in front:
 // preview.redd.it/some-title-v0-abc123.png?... is i.redd.it/abc123.png.
 // previews of other sites' images (external-preview) have no original
-func photoURLs(ctx *models.ExtractorContext, previewURL string) []string {
-	if !ctx.OriginalPhotos {
-		return []string{previewURL}
-	}
+func photoURLs(previewURL string) []string {
 	parsed, err := url.Parse(previewURL)
 	if err != nil || parsed.Host != "preview.redd.it" {
 		return []string{previewURL}

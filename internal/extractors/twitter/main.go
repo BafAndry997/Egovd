@@ -116,7 +116,7 @@ func MediaFromAPI(ctx *models.ExtractorContext) (*models.Media, error) {
 			item.AddFormats(&models.MediaFormat{
 				Type:     database.MediaTypePhoto,
 				FormatID: "photo",
-				URL:      photoURLs(ctx, mediaEntity.MediaURLHTTPS),
+				URL:      photoURLs(mediaEntity.MediaURLHTTPS),
 			})
 		}
 	}
@@ -129,14 +129,9 @@ func MediaFromAPI(ctx *models.ExtractorContext) (*models.Media, error) {
 	return media, nil
 }
 
-// the plain link gives a copy of 1200 pixels at most, "large" one of 2048.
-// telegram shrinks photos anyway, so the original is only for files
-func photoURLs(ctx *models.ExtractorContext, photoURL string) []string {
-	size := "large"
-	if ctx.OriginalPhotos {
-		size = "orig"
-	}
-	return []string{photoURL + "?name=" + size, photoURL}
+// the plain link gives a copy of 1200 pixels at most
+func photoURLs(photoURL string) []string {
+	return []string{photoURL + "?name=orig", photoURL}
 }
 
 func GetTweetAPI(ctx *models.ExtractorContext) (*Tweet, error) {
