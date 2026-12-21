@@ -69,6 +69,120 @@ func ImgToJPEG(
 	return bounds, nil
 }
 
+const (
+	// telegram refuses photos over 10 MB, and
+	// shrinks them to 2560 pixels in any case
+	maxPhotoBytes = 10 << 20
+	maxPhotoSide  = 2560
+	photoQuality  = 95
+)
+
+// saves a photo ready to be sent, and returns its path: basePath plus the
+// extension. jpeg, png and webp stay as they are, so that the only lossy
+// conversion is telegram's own; anything else becomes jpeg
+func SavePhoto(file *bytes.Reader, basePath string) (string, *imageBounds, error) {
+	kind, err := DetectImageFormat(file)
+	if err != nil {
+		return "", nil, err
+	}
+	switch kind {
+	case models.ImageFormatJPEG, models.ImageFormatPNG, models.ImageFormatWEBP:
+		config, _, err := image.DecodeConfig(file)
+		if err != nil {
+			return "", nil, fmt.Errorf("failed to decode image: %w", err)
+		}
+		bounds := &imageBounds{W: int32(config.Width), H: int32(config.Height)}
+		// what goes as a file has no such limit
+		if file.Size() > maxPhotoBytes && models.FitsPhoto(bounds.W, bounds.H) {
+			break
+		}
+		if _, err := file.Seek(0, io.SeekStart); err != nil {
+			return "", nil, err
+		}
+		path := basePath + "." + ImageExtension(kind)
+		return path, bounds, SaveFile(file, path)
+	}
+	path := basePath + ".jpeg"
+	bounds, err := PhotoToJPEG(file, path)
+	return path, bounds, err
+}
+
+// converts a photo to jpeg, no bigger than telegram would make it
+func PhotoToJPEG(file io.ReadSeeker, outputPath string) (*imageBounds, error) {
+	if _, err := file.Seek(0, io.SeekStart); err != nil {
+		return nil, err
+	}
+	img, _, err := DecodeImage(file, 0)
+	if err != nil {
+		return nil, err
+	}
+	w, h := img.Bounds().Dx(), img.Bounds().Dy()
+	if models.FitsPhoto(int32(w), int32(h)) {
+		w, h = fitWithin(w, h, maxPhotoSide)
+	}
+	if err := writeJPEG(img, w, h, draw.CatmullRom, photoQuality, outputPath); err != nil {
+		return nil, err
+	}
+	return &imageBounds{W: int32(w), H: int32(h)}, nil
+}
+
+// the size that keeps the proportions with no side over the limit
+func fitWithin(w int, h int, limit int) (int, int) {
+	longest := max(w, h)
+	if longest <= limit {
+		return w, h
+	}
+	return max(w*limit/longest, 1), max(h*limit/longest, 1)
+}
+
+func writeJPEG(
+	img image.Image,
+	w int, h int,
+	scaler draw.Scaler,
+	quality int,
+	outputPath string,
+) error {
+	dst := image.NewRGBA(image.Rect(0, 0, w, h))
+	// jpeg has no transparency: without this it would come out black
+	draw.Draw(dst, dst.Bounds(), image.White, image.Point{}, draw.Src)
+	if img.Bounds().Dx() == w && img.Bounds().Dy() == h {
+		draw.Draw(dst, dst.Bounds(), img, img.Bounds().Min, draw.Over)
+	} else {
+		scaler.Scale(dst, dst.Bounds(), img, img.Bounds(), draw.Over, nil)
+	}
+	outputFile, err := os.Create(outputPath)
+	if err != nil {
+		return err
+	}
+	if err := jpeg.Encode(outputFile, dst, &jpeg.Options{Quality: quality}); err != nil {
+		outputFile.Close()
+		return err
+	}
+	return outputFile.Close()
+}
+
+func ImageExtension(kind models.ImageFormat) string {
+	switch kind {
+	case models.ImageFormatJPEG:
+		return "jpg"
+	case models.ImageFormatHEIF:
+		return "heic"
+	}
+	return string(kind)
+}
+
+func SaveFile(content io.Reader, path string) error {
+	file, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(file, content); err != nil {
+		file.Close()
+		return err
+	}
+	return file.Close()
+}
+
 // telegram wants previews within 320x320
 const thumbnailSize = 320
 
@@ -82,22 +196,9 @@ func ImgThumbnail(file io.ReadSeeker, outputPath string) (*imageBounds, error) {
 		return nil, err
 	}
 	w, h := img.Bounds().Dx(), img.Bounds().Dy()
-	scale := min(1, float64(thumbnailSize)/float64(max(w, h, 1)))
-	dst := image.NewRGBA(image.Rect(
-		0, 0,
-		max(int(float64(w)*scale), 1),
-		max(int(float64(h)*scale), 1),
-	))
-	// jpeg has no transparency: without this it would come out black
-	draw.Draw(dst, dst.Bounds(), image.White, image.Point{}, draw.Src)
-	draw.ApproxBiLinear.Scale(dst, dst.Bounds(), img, img.Bounds(), draw.Over, nil)
-
-	outputFile, err := os.Create(outputPath)
+	thumbW, thumbH := fitWithin(w, h, thumbnailSize)
+	err = writeJPEG(img, thumbW, thumbH, draw.ApproxBiLinear, jpeg.DefaultQuality, outputPath)
 	if err != nil {
-		return nil, err
-	}
-	defer outputFile.Close()
-	if err := jpeg.Encode(outputFile, dst, nil); err != nil {
 		return nil, err
 	}
 	return &imageBounds{W: int32(w), H: int32(h)}, nil

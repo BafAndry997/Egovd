@@ -133,7 +133,7 @@ func MediaFromAPI(ctx *models.ExtractorContext) (*models.Media, error) {
 // telegram shrinks photos anyway, so the original is only for files
 func photoURLs(ctx *models.ExtractorContext, photoURL string) []string {
 	size := "large"
-	if ctx.OriginalPhotos() {
+	if ctx.OriginalPhotos {
 		size = "orig"
 	}
 	return []string{photoURL + "?name=" + size, photoURL}

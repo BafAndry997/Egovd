@@ -35,6 +35,7 @@ var (
 	ErrInvalidTrim                   = &Error{ID: localization.ErrorInvalidTrim.ID}
 	ErrLinkExpired                   = &Error{ID: localization.ErrorLinkExpired.ID}
 	ErrUnsupportedFile               = &Error{ID: localization.ErrorUnsupportedFile.ID}
+	ErrNoPhotos                      = &Error{ID: localization.ErrorNoPhotos.ID}
 )
 
 func HashedError(err error) string {

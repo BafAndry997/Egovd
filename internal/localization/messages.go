@@ -239,13 +239,13 @@ var (
 		ID:    "ErrorUnsupportedFile",
 		Other: "only photos, videos and audio can be downloaded",
 	}
-	OriginalPhotosButton = &i18n.Message{
-		ID:    "OriginalPhotosButton",
-		Other: "original photos",
+	ErrorNoPhotos = &i18n.Message{
+		ID:    "ErrorNoPhotos",
+		Other: "there are no photos here: /original is only for those",
 	}
-	OriginalPhotosSettingsMessage = &i18n.Message{
-		ID:    "OriginalPhotosSettingsMessage",
-		Other: "when enabled, photos are sent as files, at the size and quality the site has them, without telegram's compression",
+	OriginalUsageMessage = &i18n.Message{
+		ID:    "OriginalUsageMessage",
+		Other: "reply with /original to a photo i sent you, or to its link, to get the file just as the site has it, without telegram's compression. in an album, reply to the first media. you can also write /original followed by the link",
 	}
 	RefreshUsageMessage = &i18n.Message{
 		ID:    "RefreshUsageMessage",

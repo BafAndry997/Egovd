@@ -2,8 +2,7 @@ package core
 
 import (
 	"fmt"
-	"io"
-	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 
@@ -155,7 +154,7 @@ func downloadFormat(
 		}
 	}
 
-	if format.Type == database.MediaTypePhoto && ctx.OriginalPhotos() {
+	if format.Type == database.MediaTypePhoto && ctx.OriginalPhotos {
 		return downloadOriginalPhoto(ctx, index, format)
 	}
 
@@ -163,7 +162,7 @@ func downloadFormat(
 	var filePath string
 	var thumbnailFilePath string
 
-	// for images, download in memory and convert to jpeg
+	// images are downloaded in memory
 	if format.Type == database.MediaTypePhoto {
 		file, err := download.DownloadFileInMemory(
 			ctx, format.URL,
@@ -173,13 +172,12 @@ func downloadFormat(
 			return nil, fmt.Errorf("failed to download image: %w", err)
 		}
 
-		filePath = download.ToPath(fileName)
-		ctx.FilesTracker.Add(filePath)
-
-		bounds, err := util.ImgToJPEG(file, filePath, 0)
+		base := strings.TrimSuffix(fileName, filepath.Ext(fileName))
+		filePath, bounds, err := util.SavePhoto(file, download.ToPath(base))
 		if err != nil {
-			return nil, fmt.Errorf("failed to convert image: %w", err)
+			return nil, fmt.Errorf("failed to save image: %w", err)
 		}
+		ctx.FilesTracker.Add(filePath)
 		format.Width = bounds.W
 		format.Height = bounds.H
 
@@ -256,9 +254,9 @@ func downloadOriginalPhoto(
 	format.FileSize = file.Size()
 
 	base := strings.ReplaceAll(uuid.NewString(), "-", "")
-	filePath := download.ToPath(base + "." + imageExtension(kind))
+	filePath := download.ToPath(base + "." + util.ImageExtension(kind))
 	ctx.FilesTracker.Add(filePath)
-	if err := saveFile(file, filePath); err != nil {
+	if err := util.SaveFile(file, filePath); err != nil {
 		return nil, fmt.Errorf("failed to save image: %w", err)
 	}
 
@@ -281,28 +279,6 @@ func downloadOriginalPhoto(
 		FilePath:          filePath,
 		ThumbnailFilePath: thumbnailPath,
 	}, nil
-}
-
-func imageExtension(kind models.ImageFormat) string {
-	switch kind {
-	case models.ImageFormatJPEG:
-		return "jpg"
-	case models.ImageFormatHEIF:
-		return "heic"
-	}
-	return string(kind)
-}
-
-func saveFile(content io.Reader, path string) error {
-	file, err := os.Create(path)
-	if err != nil {
-		return err
-	}
-	if _, err := io.Copy(file, content); err != nil {
-		file.Close()
-		return err
-	}
-	return file.Close()
 }
 
 func collectDownloadedFormats(

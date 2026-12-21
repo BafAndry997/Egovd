@@ -88,6 +88,18 @@ type DownloadedFormat struct {
 	Error             error
 }
 
+// telegram constraints on photos:
+// - width + height must not exceed 10000
+// - aspect ratio must not exceed 20:1
+//
+// the ones that don't fit go as files. unknown sizes do fit
+func FitsPhoto(w int32, h int32) bool {
+	if w <= 0 || h <= 0 {
+		return true
+	}
+	return w+h <= 10000 && max(w, h) <= min(w, h)*20
+}
+
 // returns the file extension and the InputMedia type.
 func (f *MediaFormat) GetInfo() (FileExtension, FileType) {
 	if f.Type == database.MediaTypePhoto {
@@ -95,17 +107,8 @@ func (f *MediaFormat) GetInfo() (FileExtension, FileType) {
 			// the real extension is only known after the download
 			return FileExtensionJPEG, FileTypeDocument
 		}
-		// telegram constraints on photos:
-		// - width + height must not exceed 10000
-		// - aspect ratio must not exceed 20:1
-		if f.Width > 0 && f.Height > 0 {
-			w, h := f.Width, f.Height
-			if w+h > 10000 {
-				return FileExtensionJPEG, FileTypeDocument
-			}
-			if max(w, h) > min(w, h)*20 {
-				return FileExtensionJPEG, FileTypeDocument
-			}
+		if !FitsPhoto(f.Width, f.Height) {
+			return FileExtensionJPEG, FileTypeDocument
 		}
 		return FileExtensionJPEG, FileTypePhoto
 	}
@@ -358,7 +361,7 @@ func (format *MediaFormat) GetInputMedia(
 			Caption:   messageCaption,
 			ParseMode: gotgbot.ParseModeHTML,
 			// or a webp would turn into a sticker and a gif into a video
-			DisableContentTypeDetection: format.Original,
+			DisableContentTypeDetection: format.Type == database.MediaTypePhoto,
 		}, nil
 	default:
 		return nil, fmt.Errorf("unknown input type: %s", inputMediaType)

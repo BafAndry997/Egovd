@@ -115,6 +115,12 @@ func registerHandlers(dispatcher *ext.Dispatcher) *ext.Dispatcher {
 		botHandlers.RefreshHandler,
 	))
 
+	// photos as files
+	dispatcher.AddHandler(handlers.NewCommand(
+		"original",
+		botHandlers.OriginalHandler,
+	))
+
 	// inline
 	dispatcher.AddHandler(handlers.NewInlineQuery(
 		inlinequery.All,

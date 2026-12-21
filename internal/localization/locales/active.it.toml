@@ -208,11 +208,11 @@ other = "questo link è scaduto: copialo di nuovo dall'app e manda quello nuovo"
 [ErrorUnsupportedFile]
 other = "si possono scaricare solo foto, video e audio"
 
-[OriginalPhotosButton]
-other = "foto originali"
+[ErrorNoPhotos]
+other = "qui non ci sono foto: /original serve solo per quelle"
 
-[OriginalPhotosSettingsMessage]
-other = "quando abilitato, le foto arrivano come file, con le dimensioni e la qualità che hanno sul sito, senza la compressione di telegram"
+[OriginalUsageMessage]
+other = "rispondi con /original a una foto che ti ho mandato, o al suo link, per avere il file com'è sul sito, senza la compressione di telegram. in un album rispondi al primo elemento. puoi anche scrivere /original seguito dal link"
 
 [RefreshUsageMessage]
 other = "rispondi con /refresh a un link, o al contenuto che ti ho mandato, per scaricarlo di nuovo. in un album rispondi al primo elemento. puoi anche scrivere /refresh seguito dal link"

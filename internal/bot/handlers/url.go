@@ -86,6 +86,10 @@ func startDownload(
 	}
 
 	if extractorCtx.Extractor.ID == youtube.Extractor.ID {
+		if extractorCtx.OriginalPhotos {
+			core.HandleError(bot, ctx, extractorCtx, util.ErrNoPhotos)
+			return
+		}
 		quality, fixed := youtube.QualityFromSetting(chat.YoutubeQuality)
 		switch {
 		case fixed:

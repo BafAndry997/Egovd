@@ -210,5 +210,4 @@ type Settings struct {
 	DisabledExtractors []string
 	DeleteLinks        bool
 	YoutubeQuality     string
-	OriginalPhotos     bool
 }

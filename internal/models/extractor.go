@@ -51,6 +51,9 @@ type ExtractorContext struct {
 	// and store the new copy in place of that one
 	Refresh bool
 
+	// only the photos are wanted, as files, just as the site has them
+	OriginalPhotos bool
+
 	// receives the progress of long downloads, can be nil.
 	// may be called from several goroutines
 	Progress func(stage ProgressStage, percent int)
@@ -101,15 +104,9 @@ func (e *ExtractorContext) CacheID() string {
 	return e.ContentID + "~" + e.Trim.String()
 }
 
-// the photos of who wants the original files are kept apart from the
-// ones telegram compressed. media without photos has a single entry
+// the original photos are kept apart from the ones telegram compressed
 func (e *ExtractorContext) OriginalsCacheID() string {
 	return e.CacheID() + "~orig"
-}
-
-// whether photos go as files, untouched
-func (e *ExtractorContext) OriginalPhotos() bool {
-	return e.Chat != nil && e.Chat.OriginalPhotos
 }
 
 func (e *ExtractorContext) SetChat(chat *database.GetOrCreateChatRow) {

@@ -1,7 +1,7 @@
 package core
 
 import (
-	"errors"
+	"slices"
 
 	"github.com/PaulSonOfLars/gotgbot/v2"
 	"github.com/PaulSonOfLars/gotgbot/v2/ext"
@@ -93,6 +93,13 @@ func executeDownload(extractorCtx *models.ExtractorContext, isInline bool) (*mod
 		return nil, ErrNoMedia
 	}
 
+	if extractorCtx.OriginalPhotos {
+		if !keepPhotos(resp.Media) {
+			return nil, util.ErrNoPhotos
+		}
+		resp.Media.ContentID = extractorCtx.OriginalsCacheID()
+	}
+
 	if isInline && len(resp.Media.Items) > 1 {
 		return nil, util.ErrInlineMediaAlbum
 	}
@@ -102,10 +109,6 @@ func executeDownload(extractorCtx *models.ExtractorContext, isInline bool) (*mod
 	)
 	if err != nil {
 		return nil, err
-	}
-
-	if extractorCtx.OriginalPhotos() && hasPhotos(resp.Media) {
-		resp.Media.ContentID = extractorCtx.OriginalsCacheID()
 	}
 
 	formats, err := downloadMediaFormats(extractorCtx, resp.Media)
@@ -155,36 +158,35 @@ func storedMedia(ctx *models.ExtractorContext) (*models.Media, error) {
 		return ParseStoredMedia(ctx.Context, ctx.Extractor, &mediaRow)
 	}
 
-	if !ctx.OriginalPhotos() {
+	if !ctx.OriginalPhotos {
 		return find(ctx.CacheID())
 	}
 	media, err := find(ctx.OriginalsCacheID())
-	if err == nil {
-		for _, item := range media.Items {
-			for _, format := range item.Formats {
-				format.Original = format.Type == database.MediaTypePhoto
-			}
-		}
-		return media, nil
+	if err != nil {
+		return nil, err
 	}
-	media, err = find(ctx.CacheID())
-	if err == nil && hasPhotos(media) {
-		return nil, errOnlyCompressed
+	if !keepPhotos(media) {
+		return nil, util.ErrNoPhotos
 	}
-	return media, err
-}
-
-var errOnlyCompressed = errors.New("the stored photos are not the originals")
-
-func hasPhotos(media *models.Media) bool {
 	for _, item := range media.Items {
 		for _, format := range item.Formats {
-			if format.Type == database.MediaTypePhoto {
-				return true
-			}
+			format.Original = true
 		}
 	}
-	return false
+	return media, nil
+}
+
+// leaves only the photos, and tells whether there are any
+func keepPhotos(media *models.Media) bool {
+	media.Items = slices.DeleteFunc(media.Items, func(item *models.MediaItem) bool {
+		photo := item.GetDefaultPhotoFormat()
+		if photo == nil {
+			return true
+		}
+		item.Formats = []*models.MediaFormat{photo}
+		return false
+	})
+	return len(media.Items) > 0
 }
 
 func checkAlbumLimit(n int, chat *database.GetOrCreateChatRow) error {

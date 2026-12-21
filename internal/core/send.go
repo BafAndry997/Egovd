@@ -1,8 +1,13 @@
 package core
 
 import (
+	"errors"
 	"fmt"
+	"net/http"
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/PaulSonOfLars/gotgbot/v2"
 	"github.com/PaulSonOfLars/gotgbot/v2/ext"
@@ -70,30 +75,14 @@ func SendFormats(
 	sentMessages := make([]gotgbot.Message, len(formats))
 
 	for _, chunk := range albums(formats) {
-		var inputMediaList []gotgbot.InputMedia
-		for i, index := range chunk {
-			f := formats[index]
-			var caption string
-			if i == 0 {
-				caption = options.Caption
-			}
-			inputMedia, err := f.Format.GetInputMedia(
-				f.FilePath, f.ThumbnailFilePath,
-				caption, options.IsSpoiler,
-			)
-			if err != nil {
-				return nil, fmt.Errorf("failed to get input media: %w", err)
-			}
-			inputMediaList = append(inputMediaList, inputMedia)
-		}
-
 		util.SendMediaAction(bot, chatID, formats[chunk[0]].Format.Type)
 
-		msgs, err := bot.SendMediaGroup(
-			chatID,
-			inputMediaList,
-			messageOptions,
-		)
+		msgs, err := sendAlbum(bot, chatID, formats, chunk, options, messageOptions)
+		// nothing was sent: it's all of the album or none of it
+		if isBadRequest(err) && convertPhotos(extractorCtx, formats, chunk) {
+			extractorCtx.Warnf("telegram refused the photos, sent again as jpeg: %v", err)
+			msgs, err = sendAlbum(bot, chatID, formats, chunk, options, messageOptions)
+		}
 		if err != nil {
 			return nil, fmt.Errorf("failed to send media group: %w", err)
 		}
@@ -136,6 +125,74 @@ func SendFormats(
 		}
 	}
 	return sentMessages, nil
+}
+
+// sends the formats with the given indexes
+func sendAlbum(
+	bot *gotgbot.Bot,
+	chatID int64,
+	formats []*models.DownloadedFormat,
+	indexes []int,
+	options *models.SendFormatsOptions,
+	messageOptions *gotgbot.SendMediaGroupOpts,
+) ([]gotgbot.Message, error) {
+	inputMediaList := make([]gotgbot.InputMedia, 0, len(indexes))
+	for i, index := range indexes {
+		f := formats[index]
+		var caption string
+		if i == 0 {
+			caption = options.Caption
+		}
+		inputMedia, err := f.Format.GetInputMedia(
+			f.FilePath, f.ThumbnailFilePath,
+			caption, options.IsSpoiler,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("failed to get input media: %w", err)
+		}
+		inputMediaList = append(inputMediaList, inputMedia)
+	}
+	return bot.SendMediaGroup(chatID, inputMediaList, messageOptions)
+}
+
+func isBadRequest(err error) bool {
+	var tgErr *gotgbot.TelegramError
+	return errors.As(err, &tgErr) && tgErr.Code == http.StatusBadRequest
+}
+
+// turns the photos that aren't already into jpeg, in case telegram
+// can't read them. tells whether there is something new to send
+func convertPhotos(
+	ctx *models.ExtractorContext,
+	formats []*models.DownloadedFormat,
+	indexes []int,
+) bool {
+	var converted bool
+	for _, index := range indexes {
+		f := formats[index]
+		ext := filepath.Ext(f.FilePath)
+		if _, kind := f.Format.GetInfo(); kind != models.FileTypePhoto ||
+			(ext != ".png" && ext != ".webp") {
+			continue
+		}
+		file, err := os.Open(f.FilePath)
+		if err != nil {
+			return false
+		}
+		outPath := strings.TrimSuffix(f.FilePath, ext) + ".jpeg"
+		ctx.FilesTracker.Add(outPath)
+		bounds, err := util.PhotoToJPEG(file, outPath)
+		file.Close()
+		if err != nil {
+			ctx.Warnf("failed to convert %s photo: %v", ext, err)
+			return false
+		}
+		f.FilePath = outPath
+		f.Format.Width = bounds.W
+		f.Format.Height = bounds.H
+		converted = true
+	}
+	return converted
 }
 
 // splits the formats, by index, in albums telegram accepts: ten media at
