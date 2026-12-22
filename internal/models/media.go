@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/PaulSonOfLars/gotgbot/v2"
 	"github.com/google/uuid"
@@ -224,8 +225,9 @@ func (f *MediaFormat) formatResolution() string {
 func (f *MediaFormat) GetFileName() string {
 	ext, _ := f.GetInfo()
 	if f.Type == database.MediaTypeAudio && f.Title != "" && f.Artist != "" {
-		artist := strings.ReplaceAll(f.Artist, "/", " ")
-		title := strings.ReplaceAll(f.Title, "/", " ")
+		// file names can't go over 255 bytes, whatever is added later included
+		artist := cutBytes(strings.ReplaceAll(f.Artist, "/", " "), 60)
+		title := cutBytes(strings.ReplaceAll(f.Title, "/", " "), 120)
 		uid := strings.ToUpper(uuid.NewString()[:8])
 
 		return fmt.Sprintf("%s - %s [%s].%s", artist, title, uid, ext)
@@ -234,6 +236,16 @@ func (f *MediaFormat) GetFileName() string {
 	name = strings.ReplaceAll(name, "-", "")
 
 	return fmt.Sprintf("%s.%s", name, ext)
+}
+
+// without splitting a character in half
+func cutBytes(s string, limit int) string {
+	for i, r := range s {
+		if i+utf8.RuneLen(r) > limit {
+			return strings.TrimSpace(s[:i])
+		}
+	}
+	return s
 }
 
 func (mi *MediaItem) AddFormats(formats ...*MediaFormat) {

@@ -135,6 +135,10 @@ func downloadItem(
 		}
 	}
 
+	if format.Type == database.MediaTypeAudio && downloadedFormat.ThumbnailFilePath != "" {
+		shrinkCover(ctx, downloadedFormat)
+	}
+
 	if ctx.Trim != nil && !format.Trimmed {
 		if err := trimFormat(ctx, downloadedFormat); err != nil {
 			formats <- &models.DownloadedFormat{
@@ -232,6 +236,10 @@ func downloadFormat(
 	}
 
 	thumbnailFilePath, err = getThumbnail(ctx, format, filePath)
+	if err != nil && format.Type == database.MediaTypeAudio {
+		ctx.Warnf("no cover for the audio: %v", err)
+		thumbnailFilePath, err = "", nil
+	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to get thumbnail: %w", err)
 	}

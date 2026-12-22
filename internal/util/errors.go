@@ -37,6 +37,7 @@ var (
 	ErrUnsupportedFile               = &Error{ID: localization.ErrorUnsupportedFile.ID}
 	ErrNoPhotos                      = &Error{ID: localization.ErrorNoPhotos.ID}
 	ErrNoAudio                       = &Error{ID: localization.ErrorNoAudio.ID}
+	ErrProtected                     = &Error{ID: localization.ErrorProtected.ID}
 )
 
 func HashedError(err error) string {

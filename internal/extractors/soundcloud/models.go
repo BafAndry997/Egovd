@@ -14,6 +14,9 @@ type Transcoding struct {
 	URL    string `json:"url"`
 	Preset string `json:"preset"`
 	Format Format `json:"format"`
+
+	// just the first seconds, for who doesn't pay
+	Snipped bool `json:"snipped"`
 }
 
 type Media struct {
@@ -28,6 +31,7 @@ type Track struct {
 	User         *User  `json:"user"`
 	Media        *Media `json:"media"`
 	FullDuration int32  `json:"full_duration"`
+	Policy       string `json:"policy"`
 }
 
 type TrackManifest struct {

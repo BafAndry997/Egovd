@@ -247,6 +247,10 @@ var (
 		ID:    "ErrorNoAudio",
 		Other: "there is no audio here",
 	}
+	ErrorProtected = &i18n.Message{
+		ID:    "ErrorProtected",
+		Other: "this content is encrypted (drm) and can't be downloaded",
+	}
 	AudioUsageMessage = &i18n.Message{
 		ID:    "AudioUsageMessage",
 		Other: "reply with /audio to a video i sent you, or to its link, to get just the audio. for a piece of it write /audio 1:20-1:45. you can also write /audio followed by the link",

@@ -214,6 +214,9 @@ other = "qui non ci sono foto: /original serve solo per quelle"
 [ErrorNoAudio]
 other = "qui non c'è audio"
 
+[ErrorProtected]
+other = "questo contenuto è cifrato (drm) e non si può scaricare"
+
 [AudioUsageMessage]
 other = "rispondi con /audio a un video che ti ho mandato, o al suo link, per avere solo l'audio. per un pezzo scrivi /audio 1:20-1:45. puoi anche scrivere /audio seguito dal link"
 

@@ -42,26 +42,25 @@ func keepAudio(media *models.Media) bool {
 
 // replaces a downloaded video with its audio
 func extractAudio(ctx *models.ExtractorContext, df *models.DownloadedFormat) error {
-	wasVideo := df.Format.Type == database.MediaTypeVideo
-
 	outBase := strings.TrimSuffix(df.FilePath, filepath.Ext(df.FilePath))
 	filePath, err := ytdlp.ExtractAudio(ctx, df.Format, df.FilePath, outBase)
 	if err != nil {
 		return err
 	}
 	df.FilePath = filePath
-
-	if wasVideo && df.ThumbnailFilePath != "" {
-		// a frame of the video as cover, in the size telegram wants
-		cover := outBase + ".cover.jpeg"
-		ctx.FilesTracker.Add(cover)
-		if err := shrinkImage(df.ThumbnailFilePath, cover); err != nil {
-			ctx.Debugf("no cover for the audio: %v", err)
-			cover = ""
-		}
-		df.ThumbnailFilePath = cover
-	}
 	return nil
+}
+
+// telegram wants the covers of audio small,
+// unlike the ones embedded in the file
+func shrinkCover(ctx *models.ExtractorContext, df *models.DownloadedFormat) {
+	cover := strings.TrimSuffix(df.FilePath, filepath.Ext(df.FilePath)) + ".cover.jpeg"
+	ctx.FilesTracker.Add(cover)
+	if err := shrinkImage(df.ThumbnailFilePath, cover); err != nil {
+		ctx.Warnf("no cover for the audio: %v", err)
+		cover = ""
+	}
+	df.ThumbnailFilePath = cover
 }
 
 func shrinkImage(path string, outPath string) error {

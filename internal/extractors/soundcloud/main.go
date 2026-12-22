@@ -12,6 +12,7 @@ import (
 	"github.com/govdbot/govd/internal/models"
 	"github.com/govdbot/govd/internal/plugins"
 	"github.com/govdbot/govd/internal/util"
+	"github.com/govdbot/govd/internal/util/parser/m3u8"
 
 	"github.com/bytedance/sonic"
 	"go.uber.org/zap"
@@ -46,7 +47,9 @@ var Extractor = &models.Extractor{
 	ID:          "soundcloud",
 	DisplayName: "SoundCloud",
 
-	URLPattern: regexp.MustCompile(`(?i)^(?:https?://)?(?:(?:www\.|m\.)?soundcloud\.com/(?P<uploader>[\w\d-]+)/(?P<id>[\w\d-]+)(?:/(?P<token>[^/?#]+))?(?:[?].*)?$|api(?:-v2)?\.soundcloud\.com/tracks/(?P<track_id>\d+)(?:/?\?secret_token=(?P<secret_token>[^&]+))?)`),
+	// the id holds the uploader too: tracks of different
+	// people can end the same, and it's what the cache goes by
+	URLPattern: regexp.MustCompile(`(?i)^(?:https?://)?(?:www\.|m\.|api\.|api-v2\.)?soundcloud\.com/(?P<id>tracks/(?P<track_id>\d+)|[\w-]+/[\w-]+)(?:/(?P<token>[^/?#]+))?/?(?:\?(?:secret_token=(?P<secret_token>[^&#]+))?.*)?(?:#.*)?$`),
 	Host:       []string{"soundcloud"},
 
 	GetFunc: func(ctx *models.ExtractorContext) (*models.ExtractorResponse, error) {
@@ -67,19 +70,18 @@ func GetTrackMedia(ctx *models.ExtractorContext) (*models.Media, error) {
 	trackID := ctx.MatchGroups["track_id"]
 
 	if trackID != "" {
-		infoURL = apiHostname + "tracks/" + trackID
+		infoURL = apiHostname + "tracks/" + trackID + "?"
 		token := ctx.MatchGroups["secret_token"]
 		if token != "" {
 			query["secret_token"] = token
 		}
 	} else {
-		uploader := ctx.MatchGroups["uploader"]
-		resolveTitle := uploader + "/" + ctx.ContentID
+		resolveTitle := ctx.ContentID
 		token := ctx.MatchGroups["token"]
 		if token != "" {
 			resolveTitle += "/" + token
 		}
-		infoURL = ResolveURL(baseURL + resolveTitle)
+		infoURL = ResolveURL(baseURL+resolveTitle) + "&"
 	}
 
 	clientID, err := GetClientID(ctx)
@@ -100,41 +102,49 @@ func GetTrackMedia(ctx *models.ExtractorContext) (*models.Media, error) {
 		return nil, fmt.Errorf("no user info found in manifest")
 	}
 
-	title := manifest.Title
-	artist := manifest.User.Username
-	thumbnail := GetThumbnailURL(manifest.ArtworkURL)
-	duration := manifest.FullDuration / 1000
-
-	var formatObj *Transcoding
-	for _, fmt := range manifest.Media.Transcodings {
-		if regexp.MustCompile(`^mp3`).MatchString(fmt.Preset) && fmt.Format.Protocol == "progressive" {
-			formatObj = fmt
-			break
-		}
+	if manifest.Policy == "BLOCK" {
+		return nil, util.ErrGeoRestrictedContent
 	}
 
-	if formatObj == nil {
-		return nil, fmt.Errorf("no suitable format found")
-	}
-
-	trackManifest, err := GetTrackURL(ctx, formatObj.URL, clientID)
+	transcoding, err := pickTranscoding(manifest.Media.Transcodings)
 	if err != nil {
 		return nil, err
 	}
 
+	trackManifest, err := GetTrackURL(ctx, transcoding.URL, clientID)
+	if err != nil {
+		return nil, err
+	}
+
+	format := &models.MediaFormat{
+		URL: []string{trackManifest.URL},
+	}
+	if transcoding.Format.Protocol == "hls" {
+		formats, err := m3u8.ParseM3U8FromURL(ctx, trackManifest.URL, nil)
+		if err != nil {
+			return nil, fmt.Errorf("failed to get playlist: %w", err)
+		}
+		if len(formats) == 0 || len(formats[0].Segments) == 0 {
+			return nil, fmt.Errorf("empty playlist")
+		}
+		format = formats[0]
+	}
+	format.FormatID = transcoding.Preset
+	format.Type = database.MediaTypeAudio
+	format.ThumbnailURL = GetThumbnailURLs(manifest.ArtworkURL)
+	format.Duration = manifest.FullDuration / 1000
+	format.Title = manifest.Title
+	format.Artist = manifest.User.Username
+	if transcoding.isMP3() {
+		format.AudioCodec = database.MediaCodecMp3
+		format.Plugins = []*models.Plugin{plugins.ID3}
+	} else {
+		format.AudioCodec = database.MediaCodecAac
+		format.Plugins = []*models.Plugin{plugins.MP4Tags}
+	}
+
 	media := ctx.NewMedia()
-	item := media.NewItem()
-	item.AddFormats(&models.MediaFormat{
-		FormatID:     "mp3",
-		Type:         database.MediaTypeAudio,
-		AudioCodec:   database.MediaCodecMp3,
-		URL:          []string{trackManifest.URL},
-		ThumbnailURL: []string{thumbnail},
-		Duration:     duration,
-		Title:        title,
-		Artist:       artist,
-		Plugins:      []*models.Plugin{plugins.ID3},
-	})
+	media.NewItem().AddFormats(format)
 
 	return media, nil
 }
@@ -150,7 +160,7 @@ func GetTrackManifest(
 		queryParams[k] = []string{v}
 	}
 	queryParams["client_id"] = []string{clientID}
-	reqURL := trackURL + "&" + queryParams.Encode()
+	reqURL := trackURL + queryParams.Encode()
 
 	zap.S().Debugf("manifest URL: %s", reqURL)
 
@@ -165,6 +175,9 @@ func GetTrackManifest(
 
 	logger.WriteFile("soundcloud_manifest_response", resp)
 
+	if resp.StatusCode == http.StatusNotFound {
+		return nil, util.ErrUnavailable
+	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("failed to get track info: %s", resp.Status)
 	}

@@ -331,6 +331,26 @@ func ExtractAudio(
 	return outPath, UpdateFormat(ctx, format, outPath)
 }
 
+// writes title, artist and cover, if any, in an audio file
+func TagAudio(
+	ctx *models.ExtractorContext,
+	format *models.MediaFormat,
+	filePath string,
+	coverPath string,
+	outPath string,
+) error {
+	args := []string{"-i", filePath}
+	if coverPath != "" {
+		args = append(args, "-i", coverPath, "-map", "1:v:0", "-disposition:v:0", "attached_pic")
+	}
+	args = append(args,
+		"-map", "0:a:0", "-c", "copy",
+		"-metadata", "title="+format.Title,
+		"-metadata", "artist="+format.Artist,
+	)
+	return runFFmpeg(ctx, args, outPath, format.Duration)
+}
+
 // by ffprobe's names
 var codecs = map[string]database.MediaCodec{
 	"h264":   database.MediaCodecAvc,
