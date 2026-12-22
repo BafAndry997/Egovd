@@ -121,6 +121,12 @@ func registerHandlers(dispatcher *ext.Dispatcher) *ext.Dispatcher {
 		botHandlers.OriginalHandler,
 	))
 
+	// just the audio of a video
+	dispatcher.AddHandler(handlers.NewCommand(
+		"audio",
+		botHandlers.AudioHandler,
+	))
+
 	// inline
 	dispatcher.AddHandler(handlers.NewInlineQuery(
 		inlinequery.All,

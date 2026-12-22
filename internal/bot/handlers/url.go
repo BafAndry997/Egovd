@@ -1,16 +1,12 @@
 package handlers
 
 import (
-	"slices"
-	"strings"
-
 	"github.com/PaulSonOfLars/gotgbot/v2"
 	"github.com/PaulSonOfLars/gotgbot/v2/ext"
 	"github.com/PaulSonOfLars/gotgbot/v2/ext/handlers/filters/message"
 	"github.com/govdbot/govd/internal/config"
 	"github.com/govdbot/govd/internal/core"
 	"github.com/govdbot/govd/internal/database"
-	"github.com/govdbot/govd/internal/extractors"
 	"github.com/govdbot/govd/internal/extractors/youtube"
 	"github.com/govdbot/govd/internal/localization"
 	"github.com/govdbot/govd/internal/logger"
@@ -19,79 +15,66 @@ import (
 )
 
 func URLFilter(msg *gotgbot.Message) bool {
-	return message.Text(msg) &&
-		!message.Command(msg) &&
-		message.Entity("url")(msg)
+	return !message.Command(msg) && len(linksIn(msg, isPrivate(msg))) > 0
 }
 
-// a range like "1:20-1:45" right after the link: only that piece is
-// wanted. anywhere else it could be a comment ("at 18:30-19:30")
-func trimFromMessage(msg *gotgbot.Message, url string) (*models.Trim, error) {
-	_, after, _ := strings.Cut(msg.Text, url)
-	return models.ParseTrim(after)
+// what reaches the bot in private is meant for it, so links are looked for
+// everywhere. in groups only the ones written in plain sight count, or it
+// would answer to any post with some links at the bottom
+func isPrivate(msg *gotgbot.Message) bool {
+	return msg.Chat.Type == gotgbot.ChatTypePrivate
 }
 
 func URLHandler(bot *gotgbot.Bot, ctx *ext.Context) error {
 	message := ctx.EffectiveMessage
 
-	url := util.URLFromMessage(message)
-	if url == "" {
+	// its own media have a link in the caption: they aren't requests
+	if isFromBot(message, bot) || util.HasHashtagEntity(message, "skip") {
 		return ext.EndGroups
 	}
-
-	if util.HasHashtagEntity(message, "skip") {
-		return ext.EndGroups
-	}
-
-	extractorCtx := extractors.FromURL(url)
-	if extractorCtx == nil || extractorCtx.Extractor == nil {
-		return ext.EndGroups
-	}
-
-	defer extractorCtx.CancelFunc()
 
 	chat, err := util.ChatFromContext(ctx)
 	if err != nil {
 		logger.L.Errorf("failed to get settings from context: %v", err)
 		return ext.EndGroups
 	}
-	if chat != nil && slices.Contains(chat.DisabledExtractors, extractorCtx.Extractor.ID) {
-		return ext.EndGroups
-	}
-
-	extractorCtx.Trim, err = trimFromMessage(message, url)
-	startDownload(bot, ctx, extractorCtx, chat, err)
+	downloadLinks(bot, ctx, chat, linksIn(message, isPrivate(message)), downloadOptions{})
 	return ext.EndGroups
 }
 
 // downloads and sends the media, or shows the youtube menu.
-// trimErr is what came out of reading the range, if any
+// trimErr is what came out of reading the range, if any.
+// tells whether the media was sent
 func startDownload(
 	bot *gotgbot.Bot,
 	ctx *ext.Context,
 	extractorCtx *models.ExtractorContext,
 	chat *database.GetOrCreateChatRow,
 	trimErr error,
-) {
+) bool {
 	extractorCtx.SetChat(chat)
 
 	err := util.SendTypingAction(bot, chat.ChatID)
 	if err != nil {
 		core.HandleError(bot, ctx, extractorCtx, err)
-		return
+		return false
 	}
 	if trimErr != nil {
 		core.HandleError(bot, ctx, extractorCtx, util.ErrInvalidTrim)
-		return
+		return false
 	}
 
 	if extractorCtx.Extractor.ID == youtube.Extractor.ID {
 		if extractorCtx.OriginalPhotos {
 			core.HandleError(bot, ctx, extractorCtx, util.ErrNoPhotos)
-			return
+			return false
 		}
 		quality, fixed := youtube.QualityFromSetting(chat.YoutubeQuality)
 		switch {
+		case extractorCtx.AudioOnly:
+			// one of the qualities: same copy as the one from the menu
+			extractorCtx.AudioOnly = false
+			extractorCtx.ContentID = youtube.ContentIDWithQuality(extractorCtx.ContentID, youtube.QualityAudio)
 		case fixed:
 			extractorCtx.ContentID = youtube.ContentIDWithQuality(extractorCtx.ContentID, quality)
 		case config.Env.YoutubeAskQuality:
@@ -99,7 +82,7 @@ func startDownload(
 			if err != nil {
 				core.HandleError(bot, ctx, extractorCtx, err)
 			}
-			return
+			return false
 		}
 	}
 
@@ -110,5 +93,7 @@ func startDownload(
 	err = core.HandleDownloadTask(bot, ctx, extractorCtx)
 	if err != nil {
 		core.HandleError(bot, ctx, extractorCtx, err)
+		return false
 	}
+	return true
 }

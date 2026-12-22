@@ -78,8 +78,13 @@ func getMedia(ctx *models.ExtractorContext) (*models.Media, error) {
 	if err != nil {
 		return nil, err
 	}
+	formats := selector
+	if ctx.AudioOnly {
+		// the video is only downloaded where there is no separate audio
+		formats = "ba" + aac + "/ba/" + selector
+	}
 	info, infoJSON, err := runner.Resolve(ctx, ctx.ContentURL,
-		"-f", selector,
+		"-f", formats,
 		// for the sites that only tell the height, which
 		// the box above can't keep from going over 1080p
 		"-S", "lang,quality,res:1080",
@@ -157,7 +162,11 @@ func download(
 	defer dl.Close(ctx)
 
 	if ctx.Trim != nil {
-		filePath, err := dl.FetchTrimmed(ctx, format, info.FormatID, dl.Base, ytdlp.TrimMaxrate(format.Duration))
+		maxrate := ytdlp.TrimMaxrate(format.Duration)
+		if info.VCodec == "none" {
+			maxrate = 0 // no video to encode, and audio is cut exactly anyway
+		}
+		filePath, err := dl.FetchTrimmed(ctx, format, info.FormatID, dl.Base, maxrate)
 		if err == nil {
 			return filePath, nil
 		}

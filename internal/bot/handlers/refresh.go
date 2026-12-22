@@ -5,7 +5,6 @@ import (
 
 	"github.com/PaulSonOfLars/gotgbot/v2"
 	"github.com/PaulSonOfLars/gotgbot/v2/ext"
-	"github.com/govdbot/govd/internal/extractors"
 	"github.com/govdbot/govd/internal/localization"
 	"github.com/govdbot/govd/internal/logger"
 	"github.com/govdbot/govd/internal/models"
@@ -41,79 +40,47 @@ func repeatDownload(
 		return ext.EndGroups
 	}
 
-	extractorCtx, err := contextToRepeat(message)
-	if extractorCtx == nil {
+	links, onlyFirst := linksToRepeat(message, bot)
+	found := downloadLinks(bot, ctx, chat, links, downloadOptions{
+		setup:     setup,
+		onlyFirst: onlyFirst,
+	})
+	if !found {
 		message.Reply(bot, localization.New(chat.Language).T(&i18n.LocalizeConfig{
 			MessageID: usageID,
 		}), nil)
-		return ext.EndGroups
 	}
-	defer extractorCtx.CancelFunc()
-
-	setup(extractorCtx)
-	if extractorCtx.OriginalPhotos {
-		err = nil // about the range, which doesn't matter
-	}
-	startDownload(bot, ctx, extractorCtx, chat, err)
 	return ext.EndGroups
 }
 
-// nil when no link is found. the error is about the range
-func contextToRepeat(message *gotgbot.Message) (*models.ExtractorContext, error) {
-	if url := util.URLFromMessage(message); url != "" {
-		extractorCtx := extractors.FromURL(url)
-		if extractorCtx == nil {
-			return nil, nil
-		}
-		var err error
-		extractorCtx.Trim, err = trimFromMessage(message, url)
-		return extractorCtx, err
+// the links after the command, or the ones in the message it replies to.
+// onlyFirst says that the ones after the first are not for downloading
+func linksToRepeat(message *gotgbot.Message, bot *gotgbot.Bot) (links []link, onlyFirst bool) {
+	if links := linksIn(message, true); len(links) > 0 {
+		return links, false
 	}
-
 	source := message.ReplyToMessage
 	if source == nil {
-		return nil, nil
+		return nil, false
 	}
-	extractorCtx, err := contextFromSource(source)
-	if extractorCtx == nil {
-		return nil, nil
-	}
-	_, args, _ := strings.Cut(message.Text, " ")
-	if trim, argsErr := models.ParseTrim(args); trim != nil || argsErr != nil {
-		extractorCtx.Trim = trim
-		return extractorCtx, argsErr
-	}
-	return extractorCtx, err
-}
+	links = linksIn(source, true)
 
-func contextFromSource(source *gotgbot.Message) (*models.ExtractorContext, error) {
-	// the message with the link
-	if url := util.URLFromMessage(source); url != "" {
-		extractorCtx := extractors.FromURL(url)
-		if extractorCtx == nil {
-			return nil, nil
-		}
-		var err error
-		extractorCtx.Trim, err = trimFromMessage(source, url)
-		return extractorCtx, err
-	}
-	// a media of the bot: the link is in the caption's header, which
-	// comes first. in an album only the first media has the caption
-	for _, entity := range source.CaptionEntities {
-		var url string
-		switch entity.Type {
-		case "text_link":
-			url = entity.Url
-		case "url":
-			url = gotgbot.ParseEntity(source.Caption, entity).Text
-		default:
-			continue
-		}
-		url, trim := models.TrimFromURL(url)
-		if extractorCtx := extractors.FromURL(url); extractorCtx != nil {
-			extractorCtx.Trim = trim
-			return extractorCtx, nil
+	if isFromBot(source, bot) {
+		// the link is in the caption's header, which comes first. others can
+		// follow, in the text of the post. in an album only the first media
+		// has the caption
+		onlyFirst = true
+		for i := range links {
+			links[i].url, links[i].trim = models.TrimFromURL(links[i].url)
+			links[i].trimErr = nil
 		}
 	}
-	return nil, nil
+
+	_, args, _ := strings.Cut(message.GetText(), " ")
+	if trim, err := models.ParseTrim(args); trim != nil || err != nil {
+		for i := range links {
+			links[i].trim, links[i].trimErr = trim, err
+		}
+	}
+	return links, onlyFirst
 }

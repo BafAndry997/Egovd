@@ -54,6 +54,13 @@ type ExtractorContext struct {
 	// only the photos are wanted, as files, just as the site has them
 	OriginalPhotos bool
 
+	// only the audio is wanted, also of videos
+	AudioOnly bool
+
+	// the message has other links too: errors must say which one
+	// failed, and the message can't be deleted after this one
+	ManyLinks bool
+
 	// receives the progress of long downloads, can be nil.
 	// may be called from several goroutines
 	Progress func(stage ProgressStage, percent int)
@@ -104,9 +111,16 @@ func (e *ExtractorContext) CacheID() string {
 	return e.ContentID + "~" + e.Trim.String()
 }
 
-// the original photos are kept apart from the ones telegram compressed
-func (e *ExtractorContext) OriginalsCacheID() string {
-	return e.CacheID() + "~orig"
+// like CacheID, for the core: the original photos are kept apart from
+// the ones telegram compressed, and the audio from its video
+func (e *ExtractorContext) StoredID() string {
+	switch {
+	case e.OriginalPhotos:
+		return e.CacheID() + "~orig"
+	case e.AudioOnly:
+		return e.CacheID() + "~audio"
+	}
+	return e.CacheID()
 }
 
 func (e *ExtractorContext) SetChat(chat *database.GetOrCreateChatRow) {

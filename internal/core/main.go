@@ -98,7 +98,13 @@ func executeDownload(extractorCtx *models.ExtractorContext, isInline bool) (*mod
 		if !keepPhotos(resp.Media) {
 			return nil, util.ErrNoPhotos
 		}
-		resp.Media.ContentID = extractorCtx.OriginalsCacheID()
+		resp.Media.ContentID = extractorCtx.StoredID()
+	}
+	if extractorCtx.AudioOnly {
+		if !keepAudio(resp.Media) {
+			return nil, util.ErrNoAudio
+		}
+		resp.Media.ContentID = extractorCtx.StoredID()
 	}
 
 	if isInline && len(resp.Media.Items) > 1 {
@@ -113,6 +119,9 @@ func executeDownload(extractorCtx *models.ExtractorContext, isInline bool) (*mod
 	}
 
 	formats, err := downloadMediaFormats(extractorCtx, resp.Media)
+	if extractorCtx.AudioOnly {
+		formats, err = finishAudio(extractorCtx, resp.Media, formats, err)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -160,9 +169,9 @@ func storedMedia(ctx *models.ExtractorContext) (*models.Media, error) {
 	}
 
 	if !ctx.OriginalPhotos {
-		return find(ctx.CacheID())
+		return find(ctx.StoredID())
 	}
-	media, err := find(ctx.OriginalsCacheID())
+	media, err := find(ctx.StoredID())
 	if err != nil {
 		return nil, err
 	}

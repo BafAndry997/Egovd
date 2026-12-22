@@ -211,6 +211,12 @@ other = "si possono scaricare solo foto, video e audio"
 [ErrorNoPhotos]
 other = "qui non ci sono foto: /original serve solo per quelle"
 
+[ErrorNoAudio]
+other = "qui non c'è audio"
+
+[AudioUsageMessage]
+other = "rispondi con /audio a un video che ti ho mandato, o al suo link, per avere solo l'audio. per un pezzo scrivi /audio 1:20-1:45. puoi anche scrivere /audio seguito dal link"
+
 [OriginalUsageMessage]
 other = "rispondi con /original a una foto che ti ho mandato, o al suo link, per avere il file com'è sul sito, senza la compressione di telegram. in un album rispondi al primo elemento. puoi anche scrivere /original seguito dal link"
 

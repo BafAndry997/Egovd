@@ -22,6 +22,8 @@ Simply send a link to the bot and let EGOVD handle the rest: content detection, 
 * ✂️ Get just a piece of a video: write the range right after the link, like `https://youtu.be/… 1:20-1:45`
 * 📺 Pick the YouTube quality each time, or set one per chat in `/settings`
 * 🖼️ Reply `/original` to a photo to get the file just as the site has it, uncompressed
+* 🎵 Reply `/audio` to a video, or to its link, to get just the audio, or a piece of it with `/audio 1:20-1:45`
+* 🔗 Send several links in one message: the media arrive one after the other
 * 🔄 Reply `/refresh` to a link, or to what the bot sent for it, to download it again instead of reusing the stored copy
 * ⚡ Fast performance with minimal resource usage
 * 🧠 Approximately **80 MB of RAM usage**

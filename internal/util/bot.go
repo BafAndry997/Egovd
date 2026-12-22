@@ -194,12 +194,12 @@ func CheckAdminPermission(b *gotgbot.Bot, ctx *ext.Context, localizer *localizat
 
 func HasHashtagEntity(msg *gotgbot.Message, entity string) bool {
 	entity = "#" + entity
-	for _, ent := range msg.Entities {
+	for _, ent := range msg.GetEntities() {
 		if ent.Type != "hashtag" {
 			continue
 		}
 		parsedEntity := gotgbot.ParseEntity(
-			msg.Text,
+			msg.GetText(),
 			ent,
 		)
 		if parsedEntity.Text == entity {
@@ -207,20 +207,6 @@ func HasHashtagEntity(msg *gotgbot.Message, entity string) bool {
 		}
 	}
 	return false
-}
-
-func URLFromMessage(msg *gotgbot.Message) string {
-	for _, entity := range msg.Entities {
-		if entity.Type != "url" {
-			continue
-		}
-		parsedEntity := gotgbot.ParseEntity(
-			msg.Text,
-			entity,
-		)
-		return parsedEntity.Text
-	}
-	return ""
 }
 
 func ExtractCommentFromMessage(msg *gotgbot.Message) string {

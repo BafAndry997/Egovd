@@ -107,7 +107,7 @@ func SendFormats(
 		return nil, fmt.Errorf("no messages sent")
 	}
 
-	if link := linkMessage(ctx); extractorCtx.Chat.DeleteLinks && link != nil {
+	if link := linkMessage(ctx); extractorCtx.Chat.DeleteLinks && !extractorCtx.ManyLinks && link != nil {
 		go func(m *gotgbot.Message) {
 			m.Delete(bot, nil)
 		}(link)

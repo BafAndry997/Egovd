@@ -2,6 +2,7 @@ package core
 
 import (
 	"errors"
+	"html"
 	"strings"
 
 	"github.com/PaulSonOfLars/gotgbot/v2"
@@ -22,17 +23,20 @@ func HandleError(
 	chat := extractorCtx.Chat
 	localizer := localization.New(chat.Language)
 
-	botError := asBotError(err)
-	if botError != nil {
-		sendErrorMessage(
-			b, ctx, "",
-			localizer.T(&i18n.LocalizeConfig{
-				MessageID: botError.ID,
-			}),
-		)
-		return
+	report := func(messageID string, errorID string) {
+		text := formatErrorMessage(ctx, localizer.T(&i18n.LocalizeConfig{
+			MessageID: messageID,
+		}), errorID)
+		if extractorCtx.ManyLinks {
+			text += "\n" + html.EscapeString(extractorCtx.ContentURL)
+		}
+		sendErrorMessage(b, ctx, text)
 	}
 
+	if botError := asBotError(err); botError != nil {
+		report(botError.ID, "")
+		return
+	}
 	if errors.Is(err, ErrNoMedia) {
 		return
 	}
@@ -40,12 +44,7 @@ func HandleError(
 		return
 	}
 	if isPermissionDenied(err) {
-		sendErrorMessage(
-			b, ctx, "",
-			localizer.T(&i18n.LocalizeConfig{
-				MessageID: localization.ErrorPermissionDenied.ID,
-			}),
-		)
+		report(localization.ErrorPermissionDenied.ID, "")
 		return
 	}
 
@@ -53,12 +52,7 @@ func HandleError(
 
 	extractorCtx.Errorf("unexpected error: [%s] %v", errorID, err)
 
-	sendErrorMessage(
-		b, ctx, errorID,
-		localizer.T(&i18n.LocalizeConfig{
-			MessageID: localization.ErrorMessage.ID,
-		}),
-	)
+	report(localization.ErrorMessage.ID, errorID)
 
 	database.Q().LogError(
 		extractorCtx.Context,
@@ -104,14 +98,15 @@ func formatErrorMessage(ctx *ext.Context, message string, errorID string) string
 func sendErrorMessage(
 	b *gotgbot.Bot,
 	ctx *ext.Context,
-	errroID string,
 	message string,
 ) {
-	message = formatErrorMessage(ctx, message, errroID)
-
 	switch {
 	case ctx.Message != nil:
-		ctx.EffectiveMessage.Reply(b, message, nil)
+		ctx.EffectiveMessage.Reply(b, message, &gotgbot.SendMessageOpts{
+			LinkPreviewOptions: &gotgbot.LinkPreviewOptions{
+				IsDisabled: true,
+			},
+		})
 	case ctx.CallbackQuery != nil:
 		_, err := ctx.CallbackQuery.Answer(b, &gotgbot.AnswerCallbackQueryOpts{
 			Text:      message,

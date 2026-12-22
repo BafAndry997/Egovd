@@ -243,6 +243,14 @@ var (
 		ID:    "ErrorNoPhotos",
 		Other: "there are no photos here: /original is only for those",
 	}
+	ErrorNoAudio = &i18n.Message{
+		ID:    "ErrorNoAudio",
+		Other: "there is no audio here",
+	}
+	AudioUsageMessage = &i18n.Message{
+		ID:    "AudioUsageMessage",
+		Other: "reply with /audio to a video i sent you, or to its link, to get just the audio. for a piece of it write /audio 1:20-1:45. you can also write /audio followed by the link",
+	}
 	OriginalUsageMessage = &i18n.Message{
 		ID:    "OriginalUsageMessage",
 		Other: "reply with /original to a photo i sent you, or to its link, to get the file just as the site has it, without telegram's compression. in an album, reply to the first media. you can also write /original followed by the link",

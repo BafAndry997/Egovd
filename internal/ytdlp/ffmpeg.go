@@ -195,6 +195,10 @@ func MakePlayable(
 	if format.Type == database.MediaTypeAudio {
 		return playableAudio(ctx, format, filePath, outBase)
 	}
+	if ctx.AudioOnly {
+		// the video is about to be thrown away
+		return filePath, nil
+	}
 	if _, kind := format.GetInfo(); kind == models.FileTypeVideo && !unknownCodec {
 		if strings.EqualFold(filepath.Ext(filePath), ".mp4") {
 			return filePath, nil
@@ -281,6 +285,50 @@ func playableAudio(
 		return "", err
 	}
 	return outPath, nil
+}
+
+// takes the audio out of a file, without converting it when telegram
+// can play it. returns the path of the file to send, and updates the
+// format to describe it
+func ExtractAudio(
+	ctx *models.ExtractorContext,
+	format *models.MediaFormat,
+	filePath string,
+	outBase string,
+) (string, error) {
+	err := UpdateFormat(ctx, format, filePath)
+	if err != nil && !errors.Is(err, ErrUnknownCodec) {
+		return "", err
+	}
+	codec := format.AudioCodec
+	if format.Type == database.MediaTypeAudio &&
+		(codec == database.MediaCodecMp3 || codec == database.MediaCodecFlac) {
+		// already just audio, maybe with its tags and cover
+		return playableAudio(ctx, format, filePath, outBase)
+	}
+
+	outPath := outBase + ".audio.m4a"
+	encoder := []string{"-c:a", "aac", "-b:a", "192k"}
+	switch codec {
+	case database.MediaCodecAac:
+		encoder = []string{"-c:a", "copy"}
+	case database.MediaCodecMp3:
+		outPath = outBase + ".audio.mp3"
+		encoder = []string{"-c:a", "copy"}
+	}
+	args := append([]string{"-i", filePath, "-map", "0:a:0"}, encoder...)
+	if err := runFFmpeg(ctx, args, outPath, format.Duration); err != nil {
+		switch {
+		case ctx.Context.Err() != nil:
+			return "", util.ErrTimeout
+		case codec == "":
+			// no audio at all, or in a codec nobody knows
+			ctx.Debugf("no audio to extract: %v", err)
+			return "", util.ErrNoAudio
+		}
+		return "", err
+	}
+	return outPath, UpdateFormat(ctx, format, outPath)
 }
 
 // by ffprobe's names

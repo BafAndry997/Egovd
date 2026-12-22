@@ -125,6 +125,16 @@ func downloadItem(
 		}
 	}
 
+	if ctx.AudioOnly {
+		if err := extractAudio(ctx, downloadedFormat); err != nil {
+			formats <- &models.DownloadedFormat{
+				Index: index,
+				Error: fmt.Errorf("failed to extract audio: %w", err),
+			}
+			return
+		}
+	}
+
 	if ctx.Trim != nil && !format.Trimmed {
 		if err := trimFormat(ctx, downloadedFormat); err != nil {
 			formats <- &models.DownloadedFormat{
