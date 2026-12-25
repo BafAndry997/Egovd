@@ -311,6 +311,9 @@ func copyToTemp(src string) (string, error) {
 // reports whether the error describes the content itself (private,
 // age restricted...), in which case another backend won't do better
 func IsContentError(err error) bool {
+	if errors.Is(err, util.ErrAuthenticationNeeded) {
+		return false // it's about the bot
+	}
 	var e *util.Error
 	return errors.As(err, &e)
 }

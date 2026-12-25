@@ -44,6 +44,9 @@ func GetVideoWeb(ctx *models.ExtractorContext) (*WebItemStruct, []*http.Cookie, 
 	defer resp.Body.Close()
 
 	if resp.Request.URL.Path == "/login" {
+		if ctx.HTTPClient.Cookies != nil {
+			ctx.SessionRefused()
+		}
 		return nil, nil, util.ErrAuthenticationNeeded
 	}
 

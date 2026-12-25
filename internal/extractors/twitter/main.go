@@ -137,11 +137,13 @@ func photoURLs(photoURL string) []string {
 func GetTweetAPI(ctx *models.ExtractorContext) (*Tweet, error) {
 	tweetID := ctx.ContentID
 	if ctx.HTTPClient.Cookies == nil {
-		return nil, fmt.Errorf("auth cookies are required")
+		ctx.SessionRefused()
+		return nil, util.ErrAuthenticationNeeded
 	}
 	headers := BuildAPIHeaders(ctx.HTTPClient.Cookies)
 	if headers == nil {
-		return nil, fmt.Errorf("invalid auth cookies")
+		ctx.SessionRefused()
+		return nil, util.ErrAuthenticationNeeded
 	}
 	query := BuildAPIQuery(tweetID)
 
@@ -159,7 +161,14 @@ func GetTweetAPI(ctx *models.ExtractorContext) (*Tweet, error) {
 
 	logger.WriteFile("twitter_api_response", resp)
 
-	if resp.StatusCode != http.StatusOK {
+	switch resp.StatusCode {
+	case http.StatusUnauthorized, http.StatusForbidden:
+		ctx.Warnf("session not accepted: %s", resp.Status)
+		ctx.SessionRefused()
+		return nil, util.ErrAuthenticationNeeded
+	case http.StatusOK:
+		ctx.SessionAccepted()
+	default:
 		return nil, fmt.Errorf("invalid response code: %s", resp.Status)
 	}
 

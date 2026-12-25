@@ -291,6 +291,18 @@ var (
 		ID:    "CancelNotYoursMessage",
 		Other: "only who sent the link can cancel",
 	}
+	CookiesRejectedMessage = &i18n.Message{
+		ID:    "CookiesRejectedMessage",
+		Other: "🍪 <b>{{.Site}}</b> no longer accepts the cookies: they expired, or the account has to be verified.\n\nopen {{.Domain}} in the browser and check that you are logged in, then export the cookies again and replace <code>{{.File}}</code>. no need to restart the bot",
+	}
+	CookiesMissingMessage = &i18n.Message{
+		ID:    "CookiesMissingMessage",
+		Other: "🍪 <b>{{.Site}}</b> asks to log in, but there are no cookies for it.\n\nexport them from {{.Domain}} while logged in, and save them as <code>{{.File}}</code>. no need to restart the bot",
+	}
+	CookiesRestoredMessage = &i18n.Message{
+		ID:    "CookiesRestoredMessage",
+		Other: "✅ <b>{{.Site}}</b>: the new cookies work",
+	}
 	YoutubeNotYourChoice = &i18n.Message{
 		ID:    "YoutubeNotYourChoice",
 		Other: "only who sent the link can choose",

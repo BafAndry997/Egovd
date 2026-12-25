@@ -7,6 +7,7 @@ import (
 	"github.com/govdbot/govd/internal/database"
 	"github.com/govdbot/govd/internal/models"
 	"github.com/govdbot/govd/internal/networking"
+	"github.com/govdbot/govd/internal/util"
 )
 
 var facebookHost = []string{"facebook"}
@@ -56,7 +57,8 @@ var Extractor = &models.Extractor{
 
 func GetMedia(ctx *models.ExtractorContext) (*models.Media, error) {
 	if ctx.HTTPClient.Cookies == nil {
-		return nil, fmt.Errorf("auth cookies are required for facebook")
+		ctx.SessionRefused()
+		return nil, util.ErrAuthenticationNeeded
 	}
 	videoData, err := GetVideoData(ctx)
 	if err != nil {

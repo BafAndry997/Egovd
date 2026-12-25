@@ -247,6 +247,15 @@ other = "non c'è niente da annullare"
 [CancelNotYoursMessage]
 other = "solo chi ha mandato il link può annullare"
 
+[CookiesRejectedMessage]
+other = "🍪 <b>{{.Site}}</b> non accetta più i cookie: sono scaduti, oppure l'account va verificato.\n\napri {{.Domain}} nel browser e controlla di essere collegato, poi esporta di nuovo i cookie e sostituisci <code>{{.File}}</code>. non serve riavviare il bot"
+
+[CookiesMissingMessage]
+other = "🍪 <b>{{.Site}}</b> chiede l'accesso, ma mancano i cookie.\n\nesportali da {{.Domain}} mentre sei collegato e salvali come <code>{{.File}}</code>. non serve riavviare il bot"
+
+[CookiesRestoredMessage]
+other = "✅ <b>{{.Site}}</b>: i nuovi cookie funzionano"
+
 [YoutubeNotYourChoice]
 other = "solo chi ha mandato il link può scegliere"
 

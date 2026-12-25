@@ -30,7 +30,9 @@ var Extractor = &models.Extractor{
 	GetFunc: func(ctx *models.ExtractorContext) (*models.ExtractorResponse, error) {
 		// method 0: private api. needs a session, but it's the only one
 		// that returns video urls, and it depends on no persisted query id
-		if HasSession(ctx) {
+		var refused bool
+		hasSession := HasSession(ctx)
+		if hasSession {
 			media, err := GetPrivateAPIMedia(ctx)
 			if err == nil {
 				ctx.Debugf("extracted via private api")
@@ -39,6 +41,7 @@ var Extractor = &models.Extractor{
 				}, nil
 			}
 			ctx.Debugf("private api failed: %v", err)
+			refused = errors.Is(err, util.ErrAuthenticationNeeded)
 		}
 		// method 1: get media from GQL web API
 		media, err1 := GetGQLMedia(ctx)
@@ -64,7 +67,16 @@ var Extractor = &models.Extractor{
 				Media: media,
 			}, nil
 		}
-		return nil, fmt.Errorf("all methods failed: %w; %w; %w", err1, err2, err3)
+		err := fmt.Errorf("all methods failed: %w; %w; %w", err1, err2, err3)
+		if refused {
+			ctx.Warnf("%v", err)
+			return nil, util.ErrAuthenticationNeeded
+		}
+		if !hasSession {
+			// the other methods rarely work without
+			ctx.SessionRefused()
+		}
+		return nil, err
 	},
 }
 
@@ -142,13 +154,24 @@ func GetPrivateAPIMediaByID(
 	// shaped for the wrong one with a generic "something went wrong", so the
 	// known variants are tried in order until one returns the media
 	var errs []string
-	for _, variant := range privateAPIVariants(referer, csrf) {
+	var refused bool
+	for i, variant := range privateAPIVariants(referer, csrf) {
 		item, err := fetchPrivateMedia(ctx, variant, mediaID)
 		if err == nil {
 			ctx.Debugf("private api answered on %s", variant.name)
+			ctx.SessionAccepted()
 			return ParsePrivateMedia(ctx, item)
 		}
 		errs = append(errs, variant.name+": "+err.Error())
+		if i == 0 {
+			// the one made for the cookies of a browser. the others
+			// can ask to log in even when the session is fine
+			refused = errors.Is(err, util.ErrAuthenticationNeeded)
+		}
+	}
+	if refused {
+		ctx.SessionRefused()
+		return nil, fmt.Errorf("%w: %s", util.ErrAuthenticationNeeded, strings.Join(errs, "; "))
 	}
 	return nil, errors.New(strings.Join(errs, "; "))
 }
@@ -194,6 +217,24 @@ func privateAPIVariants(referer string, csrf string) []privateAPIVariant {
 	}
 }
 
+// what instagram says when the session is over,
+// or when the account has to be verified first
+var sessionRefusedMessages = map[string]bool{
+	"login_required":      true,
+	"user_has_logged_out": true,
+	"checkpoint_required": true,
+	"challenge_required":  true,
+}
+
+func sessionRefusedPath(path string) bool {
+	for _, prefix := range []string{"/accounts/login", "/accounts/suspended", "/challenge", "/suspended"} {
+		if strings.HasPrefix(path, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
 func fetchPrivateMedia(
 	ctx *models.ExtractorContext,
 	variant privateAPIVariant,
@@ -222,7 +263,11 @@ func fetchPrivateMedia(
 		if resp.Request != nil && resp.Request.URL != nil {
 			finalURL = resp.Request.URL.Path
 		}
-		return nil, fmt.Errorf("%s, got %q (ended at %q)", resp.Status, contentType, finalURL)
+		err := fmt.Errorf("%s, got %q (ended at %q)", resp.Status, contentType, finalURL)
+		if sessionRefusedPath(finalURL) {
+			err = fmt.Errorf("%w: %w", util.ErrAuthenticationNeeded, err)
+		}
+		return nil, err
 	}
 
 	var response PrivateMediaResponse
@@ -235,7 +280,11 @@ func fetchPrivateMedia(
 		if message == "" {
 			message = "no items in response"
 		}
-		return nil, fmt.Errorf("%s, %q", resp.Status, message)
+		err := fmt.Errorf("%s, %q", resp.Status, message)
+		if resp.StatusCode == http.StatusUnauthorized || sessionRefusedMessages[message] {
+			err = fmt.Errorf("%w: %w", util.ErrAuthenticationNeeded, err)
+		}
+		return nil, err
 	}
 	return response.Items[0], nil
 }

@@ -19,6 +19,7 @@ import (
 	"github.com/PaulSonOfLars/gotgbot/v2/ext/handlers/filters/message"
 	botHandlers "github.com/govdbot/govd/internal/bot/handlers"
 	botSettings "github.com/govdbot/govd/internal/bot/handlers/settings"
+	"github.com/govdbot/govd/internal/session"
 )
 
 var allowedUpdates = []string{
@@ -31,6 +32,7 @@ var allowedUpdates = []string{
 
 func Start() {
 	bot := createBot()
+	session.OnNotice(botHandlers.SessionNotifier(bot))
 	dispatcher := newDispatcher()
 
 	// prometheus monitoring

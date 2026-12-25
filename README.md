@@ -26,6 +26,7 @@ Simply send a link to the bot and let EGOVD handle the rest: content detection, 
 * 🔗 Send several links in one message: the media arrive one after the other
 * ✖️ Stop a download with the button under its progress, or everything with `/cancel` (or `/annulla`)
 * 🔄 Reply `/refresh` to a link, or to what the bot sent for it, to download it again instead of reusing the stored copy
+* 🍪 Admins get a message when a site stops accepting the cookies, and when the new ones work
 * ⚡ Fast performance with minimal resource usage
 * 🧠 Approximately **80 MB of RAM usage**
 * 💾 Lightweight installation requiring around **150 MB of disk space**
@@ -54,6 +55,8 @@ Some sites hand back incomplete data to anonymous requests. Instagram, for one, 
 To authenticate an extractor, export that site's cookies in Netscape format (any "cookies.txt" browser extension does it) and save them as `private/cookies/<extractor_id>.txt` — for example `private/cookies/instagram.txt`. The folder is gitignored and already mounted into the container.
 
 Cookies are read again whenever the file changes, no restart needed. They are only ever sent to the domain they declare, so a session is never passed on to the third-party services an extractor may fall back to. 🛡️
+
+When a site stops accepting them, or asks for cookies that aren't there, the bot writes to the users in `ADMINS` (or, if that is empty, to those in `WHITELIST`): once, until the file is replaced. It then says whether the new cookies work. Whoever is to be told must have started the bot in private.
 
 > [!WARNING]
 > Downloading automatically through a logged-in account can be read as unusual activity and get it checkpointed or suspended. Use a secondary account.

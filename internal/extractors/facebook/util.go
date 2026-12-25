@@ -12,6 +12,7 @@ import (
 	"github.com/govdbot/govd/internal/logger"
 	"github.com/govdbot/govd/internal/models"
 	"github.com/govdbot/govd/internal/networking"
+	"github.com/govdbot/govd/internal/util"
 )
 
 var webHeaders = map[string]string{
@@ -35,6 +36,12 @@ var (
 	titlePattern = regexp.MustCompile(
 		`"title"\s*:\s*\{\s*"text"\s*:\s*"([^"\\]*(?:\\.[^"\\]*)*)"`,
 	)
+)
+
+// every page says who is looking at it, 0 being nobody
+var (
+	userMarker      = []byte(`"USER_ID":"`)
+	loggedOutMarker = []byte(`"USER_ID":"0"`)
 )
 
 func GetVideoData(ctx *models.ExtractorContext) (*VideoData, error) {
@@ -70,7 +77,20 @@ func GetVideoData(ctx *models.ExtractorContext) (*VideoData, error) {
 		return nil, fmt.Errorf("failed to read response body: %w", err)
 	}
 
-	return parseVideoFromBody(body, ctx.ContentID)
+	loggedOut := bytes.Contains(body, loggedOutMarker)
+	if loggedOut {
+		ctx.SessionRefused()
+	} else if bytes.Contains(body, userMarker) {
+		ctx.SessionAccepted()
+	}
+
+	// public videos show up even so
+	data, err := parseVideoFromBody(body, ctx.ContentID)
+	if err != nil && loggedOut {
+		ctx.Warnf("not logged in: %v", err)
+		return nil, util.ErrAuthenticationNeeded
+	}
+	return data, err
 }
 
 func parseVideoFromBody(body []byte, videoID string) (*VideoData, error) {

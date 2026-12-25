@@ -2,6 +2,7 @@ package ytdlp
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -33,6 +34,7 @@ func (r *Runner) run(
 		progress.flush()
 	}
 	if err == nil {
+		ctx.SessionAccepted()
 		return stdout.Bytes(), nil
 	}
 	if ctx.Context.Err() != nil {
@@ -41,6 +43,9 @@ func (r *Runner) run(
 	msg := errorMessage(stderr.String())
 	ctx.Debugf("yt-dlp failed: %v: %s", err, msg)
 	if mapped := mapError(msg); mapped != nil {
+		if errors.Is(mapped, util.ErrAuthenticationNeeded) {
+			ctx.SessionRefused()
+		}
 		return nil, mapped
 	}
 	if msg == "" {
@@ -183,6 +188,8 @@ func mapError(msg string) error {
 		strings.Contains(m, "requires payment"):
 		return util.ErrPaidContent
 	case strings.Contains(m, "only works when logged-in"),
+		// youtube, to who comes from a server without a good session
+		strings.Contains(m, "not a bot"),
 		strings.Contains(m, "login required"),
 		strings.Contains(m, "only available for registered users"):
 		return util.ErrAuthenticationNeeded

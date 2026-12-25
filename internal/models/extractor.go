@@ -10,6 +10,7 @@ import (
 	"github.com/govdbot/govd/internal/database"
 	"github.com/govdbot/govd/internal/logger"
 	"github.com/govdbot/govd/internal/networking"
+	"github.com/govdbot/govd/internal/session"
 )
 
 type Extractor struct {
@@ -125,6 +126,16 @@ func (e *ExtractorContext) StoredID() string {
 		return e.CacheID() + "~audio"
 	}
 	return e.CacheID()
+}
+
+// the site asked to log in: the cookies are missing or no longer good
+func (e *ExtractorContext) SessionRefused() {
+	session.Refused(e.Extractor.ID)
+}
+
+// the site recognized the cookies
+func (e *ExtractorContext) SessionAccepted() {
+	session.Accepted(e.Extractor.ID)
 }
 
 func (e *ExtractorContext) SetChat(chat *database.GetOrCreateChatRow) {
