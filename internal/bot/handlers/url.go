@@ -54,6 +54,10 @@ func startDownload(
 ) bool {
 	extractorCtx.SetChat(chat)
 
+	task := core.StartTask(ctx.EffectiveChat.Id, userID(ctx), extractorCtx.CancelFunc)
+	defer task.End()
+	extractorCtx.StartSending = task.StartSending
+
 	err := util.SendTypingAction(bot, chat.ChatID)
 	if err != nil {
 		core.HandleError(bot, ctx, extractorCtx, err)
@@ -79,18 +83,24 @@ func startDownload(
 			extractorCtx.ContentID = youtube.ContentIDWithQuality(extractorCtx.ContentID, quality)
 		case config.Env.YoutubeAskQuality:
 			err = YoutubeQualityMenu(bot, ctx, extractorCtx)
-			if err != nil {
+			if err != nil && !task.Cancelled() {
 				core.HandleError(bot, ctx, extractorCtx, err)
 			}
 			return false
 		}
 	}
 
-	progress := core.NewProgressReply(bot, localization.New(chat.Language), ctx.EffectiveMessage)
+	progress := core.NewProgressReply(
+		bot, localization.New(chat.Language),
+		ctx.EffectiveMessage, task.CancelData(),
+	)
 	defer progress.Delete()
 	extractorCtx.Progress = progress.Update
 
 	err = core.HandleDownloadTask(bot, ctx, extractorCtx)
+	if task.Cancelled() {
+		return false
+	}
 	if err != nil {
 		core.HandleError(bot, ctx, extractorCtx, err)
 		return false

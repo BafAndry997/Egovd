@@ -24,6 +24,7 @@ Simply send a link to the bot and let EGOVD handle the rest: content detection, 
 * 🖼️ Reply `/original` to a photo to get the file just as the site has it, uncompressed
 * 🎵 Reply `/audio` to a video, or to its link, to get just the audio, or a piece of it with `/audio 1:20-1:45`
 * 🔗 Send several links in one message: the media arrive one after the other
+* ✖️ Stop a download with the button under its progress, or everything with `/cancel` (or `/annulla`)
 * 🔄 Reply `/refresh` to a link, or to what the bot sent for it, to download it again instead of reusing the stored copy
 * ⚡ Fast performance with minimal resource usage
 * 🧠 Approximately **80 MB of RAM usage**

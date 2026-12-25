@@ -275,6 +275,22 @@ var (
 		ID:    "ErrorInvalidTrim",
 		Other: "invalid time range: write it right after the link as 1:20-1:45, within the length of the video",
 	}
+	CancelledMessage = &i18n.Message{
+		ID:    "CancelledMessage",
+		Other: "cancelled",
+	}
+	CancelTooLateMessage = &i18n.Message{
+		ID:    "CancelTooLateMessage",
+		Other: "i'm already sending it, it can't be stopped anymore",
+	}
+	CancelNothingMessage = &i18n.Message{
+		ID:    "CancelNothingMessage",
+		Other: "there is nothing to cancel",
+	}
+	CancelNotYoursMessage = &i18n.Message{
+		ID:    "CancelNotYoursMessage",
+		Other: "only who sent the link can cancel",
+	}
 	YoutubeNotYourChoice = &i18n.Message{
 		ID:    "YoutubeNotYourChoice",
 		Other: "only who sent the link can choose",

@@ -25,6 +25,8 @@ type ProgressMessage struct {
 	name string
 	// the user's message to reply to when a new one is needed
 	link *gotgbot.Message
+	// callback data of the button to cancel, can be empty
+	cancelData string
 
 	mu      sync.Mutex
 	started bool
@@ -46,8 +48,10 @@ func NewProgressInMessage(
 	localizer *localization.Localizer,
 	message *gotgbot.Message,
 	name string,
+	cancelData string,
 ) *ProgressMessage {
 	p := newProgress(bot, localizer)
+	p.cancelData = cancelData
 	p.message = message
 	p.name = name
 	p.started = true
@@ -61,9 +65,13 @@ func NewProgressReply(
 	bot *gotgbot.Bot,
 	localizer *localization.Localizer,
 	link *gotgbot.Message,
+	cancelData string,
 ) *ProgressMessage {
 	p := newProgress(bot, localizer)
 	p.link = link
+	p.cancelData = cancelData
+	// counts from now: finding the media can take long too
+	p.started = true
 	go p.run()
 	return p
 }
@@ -132,8 +140,11 @@ func (p *ProgressMessage) refresh() {
 	if text == p.lastText {
 		return
 	}
+	keyboard := p.keyboard(stage)
 	if p.message != nil {
-		p.message.EditText(p.bot, text, nil)
+		p.message.EditText(p.bot, text, &gotgbot.EditMessageTextOpts{
+			ReplyMarkup: keyboard,
+		})
 		p.lastText = text
 		return
 	}
@@ -141,14 +152,33 @@ func (p *ProgressMessage) refresh() {
 		// almost there, not worth a new message
 		return
 	}
-	message, err := p.link.Reply(p.bot, text, &gotgbot.SendMessageOpts{
+	opts := &gotgbot.SendMessageOpts{
 		DisableNotification: true,
-	})
+	}
+	if len(keyboard.InlineKeyboard) > 0 {
+		opts.ReplyMarkup = keyboard
+	}
+	message, err := p.link.Reply(p.bot, text, opts)
 	if err != nil {
 		return
 	}
 	p.message = message
 	p.lastText = text
+}
+
+// empty when there's nothing to cancel, or it's too late
+func (p *ProgressMessage) keyboard(stage models.ProgressStage) gotgbot.InlineKeyboardMarkup {
+	if p.cancelData == "" || stage == models.StageUpload {
+		return gotgbot.InlineKeyboardMarkup{}
+	}
+	return gotgbot.InlineKeyboardMarkup{
+		InlineKeyboard: [][]gotgbot.InlineKeyboardButton{{{
+			Text: "✖️ " + p.localizer.T(&i18n.LocalizeConfig{
+				MessageID: localization.YoutubeCancelButton.ID,
+			}),
+			CallbackData: p.cancelData,
+		}}},
+	}
 }
 
 func (p *ProgressMessage) text(stage models.ProgressStage, percent int) string {

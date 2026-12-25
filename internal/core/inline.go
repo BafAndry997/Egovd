@@ -77,7 +77,9 @@ func HandleInlineResultTask(
 
 	key := extractorCtx.Key()
 
-	acquireQueue(key)
+	if !acquireQueue(extractorCtx.Context, key) {
+		return util.ErrTimeout
+	}
 	defer releaseQueue(key)
 
 	taskResult, err := executeDownload(extractorCtx, true)

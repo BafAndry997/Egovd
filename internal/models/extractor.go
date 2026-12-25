@@ -64,6 +64,10 @@ type ExtractorContext struct {
 	// receives the progress of long downloads, can be nil.
 	// may be called from several goroutines
 	Progress func(stage ProgressStage, percent int)
+
+	// called when everything is ready to be sent, can be nil.
+	// false means that the user doesn't want it anymore
+	StartSending func() bool
 }
 
 func (e *ExtractorContext) Debugf(format string, args ...interface{}) {

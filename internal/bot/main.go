@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/govdbot/govd/internal/config"
+	"github.com/govdbot/govd/internal/core"
 	"github.com/govdbot/govd/internal/logger"
 	"go.uber.org/zap/exp/zapslog"
 
@@ -125,6 +126,18 @@ func registerHandlers(dispatcher *ext.Dispatcher) *ext.Dispatcher {
 	dispatcher.AddHandler(handlers.NewCommand(
 		"audio",
 		botHandlers.AudioHandler,
+	))
+
+	// stop downloading
+	for _, command := range []string{"cancel", "annulla"} {
+		dispatcher.AddHandler(handlers.NewCommand(
+			command,
+			botHandlers.CancelHandler,
+		))
+	}
+	dispatcher.AddHandler(handlers.NewCallback(
+		callbackquery.Prefix(core.CancelPrefix),
+		botHandlers.CancelButtonHandler,
 	))
 
 	// inline

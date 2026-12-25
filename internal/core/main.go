@@ -20,7 +20,9 @@ func HandleDownloadTask(
 
 	key := extractorCtx.Key()
 
-	acquireQueue(key)
+	if !acquireQueue(extractorCtx.Context, key) {
+		return util.ErrTimeout
+	}
 	defer releaseQueue(key)
 
 	var isSpoiler bool
@@ -46,6 +48,9 @@ func HandleDownloadTask(
 		extractorCtx.Chat.Captions,
 	)
 
+	if extractorCtx.StartSending != nil && !extractorCtx.StartSending() {
+		return ErrCancelled
+	}
 	extractorCtx.ReportProgress(models.StageUpload, models.ProgressUnknown)
 
 	_, err = SendFormats(

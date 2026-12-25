@@ -235,6 +235,18 @@ other = "rispondi con /refresh a un link, o al contenuto che ti ho mandato, per 
 [ErrorInvalidTrim]
 other = "intervallo non valido: scrivilo subito dopo il link, così: 1:20-1:45, entro la durata del video"
 
+[CancelledMessage]
+other = "annullato"
+
+[CancelTooLateMessage]
+other = "lo sto già inviando, non si può più fermare"
+
+[CancelNothingMessage]
+other = "non c'è niente da annullare"
+
+[CancelNotYoursMessage]
+other = "solo chi ha mandato il link può annullare"
+
 [YoutubeNotYourChoice]
 other = "solo chi ha mandato il link può scegliere"
 

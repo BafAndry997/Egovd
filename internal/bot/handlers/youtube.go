@@ -214,13 +214,19 @@ func YoutubeQualityHandler(bot *gotgbot.Bot, ctx *ext.Context) error {
 	// the download can take longer than telegram waits for an answer,
 	// so the callback is answered now and progress shows in the menu
 	cq.Answer(bot, nil)
-	progress := core.NewProgressInMessage(bot, localizer, menuMessage, qualityName(quality, localizer))
+	task := core.StartTask(ctx.EffectiveChat.Id, cq.From.Id, extractorCtx.CancelFunc)
+	defer task.End()
+	extractorCtx.StartSending = task.StartSending
+	progress := core.NewProgressInMessage(
+		bot, localizer, menuMessage,
+		qualityName(quality, localizer), task.CancelData(),
+	)
 	extractorCtx.Progress = progress.Update
 
 	err = core.HandleDownloadTask(bot, ctx, extractorCtx)
 	// before touching the menu again, or an update could land on top
 	progress.Stop()
-	if err != nil {
+	if err != nil && !task.Cancelled() {
 		// with the callback already answered, the error
 		// replaces the menu text (see core.sendErrorMessage)
 		core.HandleError(bot, ctx, extractorCtx, err)

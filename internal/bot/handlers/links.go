@@ -6,6 +6,7 @@ import (
 
 	"github.com/PaulSonOfLars/gotgbot/v2"
 	"github.com/PaulSonOfLars/gotgbot/v2/ext"
+	"github.com/govdbot/govd/internal/core"
 	"github.com/govdbot/govd/internal/database"
 	"github.com/govdbot/govd/internal/extractors"
 	"github.com/govdbot/govd/internal/models"
@@ -84,11 +85,20 @@ func downloadLinks(
 	done := make(map[string]bool)
 	allSent := true
 
-	for _, l := range links {
+	// the links still to come can be cancelled too
+	rest := core.StartTask(ctx.EffectiveChat.Id, userID(ctx), nil)
+	defer rest.End()
+
+	for i, l := range links {
 		// not all at once: the time limit starts here
 		extractorCtx := extractors.FromURL(l.url)
 		if extractorCtx == nil || extractorCtx.Extractor == nil {
 			continue
+		}
+		// after following redirects, which can take a while
+		if rest.Cancelled() {
+			extractorCtx.CancelFunc()
+			break
 		}
 		extractorCtx.Trim = l.trim
 		extractorCtx.ManyLinks = manyLinks
@@ -107,6 +117,10 @@ func downloadLinks(
 		if extractorCtx.OriginalPhotos {
 			trimErr = nil // there is nothing to cut
 		}
+		if i == len(links)-1 || options.onlyFirst {
+			// from here on there's only this one
+			rest.End()
+		}
 		sent := startDownload(bot, ctx, extractorCtx, chat, trimErr)
 		extractorCtx.CancelFunc()
 		allSent = allSent && sent
@@ -117,8 +131,8 @@ func downloadLinks(
 	}
 
 	// with a single link it's done when sending the media
-	if manyLinks && len(done) > 0 && allSent && chat.DeleteLinks {
+	if manyLinks && len(done) > 0 && allSent && !rest.Cancelled() && chat.DeleteLinks {
 		ctx.EffectiveMessage.Delete(bot, nil)
 	}
-	return len(done) > 0
+	return len(done) > 0 || rest.Cancelled()
 }
